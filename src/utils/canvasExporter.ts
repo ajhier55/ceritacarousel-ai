@@ -175,7 +175,9 @@ export async function renderSlideToBlob(
   slide: CarouselSlide,
   photosMap: Map<string, UploadedPhoto>,
   scale: 1 | 2 | 3 = 2,
-  prevSlide?: CarouselSlide | null
+  prevSlide?: CarouselSlide | null,
+  slideIndex = 0,
+  totalSlides = 1
 ): Promise<Blob> {
   await ensureGoogleFontLoaded(slide.fontFamily);
   await Promise.race([
@@ -195,7 +197,7 @@ export async function renderSlideToBlob(
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT);
 
-  // 1. Background foto + ukuran/posisi tersambung + blur + dim overlay
+  // 1. Background foto + sambungan slide sebelum/sesudahnya + skala/offset + blur + dim overlay
   if (slide.bgPhotoId) {
     const bgPhoto = photosMap.get(slide.bgPhotoId);
     if (bgPhoto) {
@@ -207,28 +209,42 @@ export async function renderSlideToBlob(
         const bgOffsetX = slide.bgPhotoOffsetX ?? 0;
         const bgOffsetY = slide.bgPhotoOffsetY ?? 0;
 
-        const frameW = SLIDE_WIDTH * bgScale;
-        const frameH = SLIDE_HEIGHT * bgScale;
-        const frameX =
-          (SLIDE_WIDTH - frameW) / 2 +
-          (bgOffsetX / 100) * (SLIDE_WIDTH * Math.max(0.5, bgScale - 0.5));
-        const frameY =
-          (SLIDE_HEIGHT - frameH) / 2 +
-          (bgOffsetY / 100) * (SLIDE_HEIGHT * Math.max(0.5, bgScale - 0.5));
+        const spanPrev = Boolean(slide.bgSpanPrev && slideIndex > 0);
+        const spanNext = Boolean(
+          slide.bgSpanNext && slideIndex < totalSlides - 1
+        );
+        const spanCount = 1 + (spanPrev ? 1 : 0) + (spanNext ? 1 : 0);
+        const spanLeftPx = spanPrev ? -SLIDE_WIDTH : 0;
+        const spanWidthPx = SLIDE_WIDTH * spanCount;
 
-        const blurZoom = 1 + blurPx * 0.008;
-        const drawW = frameW * blurZoom;
-        const drawH = frameH * blurZoom;
-        const drawX = frameX - (drawW - frameW) / 2;
-        const drawY = frameY - (drawH - frameH) / 2;
+        const baseBlurScale = 1 + blurPx * 0.008;
+        const translateXPx = (bgOffsetX / 100) * (SLIDE_WIDTH * 0.5);
+        const translateYPx = (bgOffsetY / 100) * (SLIDE_HEIGHT * 0.5);
 
         ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT);
+        ctx.clip();
+
         if (blurPx > 0) {
           ctx.filter = `blur(${blurPx}px)`;
         }
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
-        drawCoverImage(ctx, bgImg, drawX, drawY, drawW, drawH);
+
+        const centerX = spanLeftPx + spanWidthPx / 2 + translateXPx;
+        const centerY = SLIDE_HEIGHT / 2 + translateYPx;
+        const drawW = spanWidthPx * bgScale * baseBlurScale;
+        const drawH = SLIDE_HEIGHT * bgScale * baseBlurScale;
+
+        drawCoverImage(
+          ctx,
+          bgImg,
+          centerX - drawW / 2,
+          centerY - drawH / 2,
+          drawW,
+          drawH
+        );
         ctx.restore();
 
         ctx.save();
@@ -243,6 +259,9 @@ export async function renderSlideToBlob(
 
   const geometry = computeSlideGeometry(slide);
   const photoRects = getAdjustedPhotoRects(slide, geometry.photoRects);
+  const collageOffsetX = slide.collageOffsetX ?? 0;
+  const collageOffsetY = slide.collageOffsetY ?? 0;
+  const collageRotation = slide.collageRotation ?? 0;
 
   // Polaroid card mat surface when polaroid-classic is active
   if (geometry.polaroidCard) {
@@ -276,7 +295,7 @@ export async function renderSlideToBlob(
     ctx.restore();
   }
 
-  // Draw seamless peek strips if present
+  // Draw seamless peek strips if present (ikut bergeser bersama kolase)
   if (slide.seamlessOverlay && geometry.peekRects?.length) {
     for (const peek of geometry.peekRects) {
       const slotIdx = peek.slotIndex ?? 0;
@@ -286,52 +305,73 @@ export async function renderSlideToBlob(
         const img = await loadImageForExport(photo.url);
         ctx.save();
         ctx.globalAlpha = 0.72;
-        drawPhotoInRect(ctx, img, peek, {
-          ...slot,
-          fit: "cover",
-          customCrop: undefined,
-          zoom: 1,
-          panX: 0,
-          panY: 0,
-        });
+        drawPhotoInRect(
+          ctx,
+          img,
+          {
+            ...peek,
+            x: peek.x + collageOffsetX,
+            y: peek.y + collageOffsetY,
+          },
+          {
+            ...slot,
+            fit: "cover",
+            customCrop: undefined,
+            zoom: 1,
+            panX: 0,
+            panY: 0,
+          }
+        );
         ctx.restore();
       }
     }
   }
 
-  // Draw photos with custom frame size adjustments applied
+  // Draw photos with collage transform + custom frame adjustments applied
+  ctx.save();
+  if (collageOffsetX !== 0 || collageOffsetY !== 0 || collageRotation !== 0) {
+    ctx.translate(SLIDE_WIDTH / 2 + collageOffsetX, SLIDE_HEIGHT / 2 + collageOffsetY);
+    if (collageRotation !== 0) {
+      ctx.rotate((collageRotation * Math.PI) / 180);
+    }
+    ctx.translate(-SLIDE_WIDTH / 2, -SLIDE_HEIGHT / 2);
+  }
+
   for (let i = 0; i < photoRects.length; i++) {
     const rect = photoRects[i];
     const slot = slide.photoSlots[i];
     const photo = slot ? photosMap.get(slot.photoId) : undefined;
     if (slot && photo) {
+      const frameAdj = slide.frameAdjustments?.[slot.id];
+      const adjustedRect: Rect = {
+        ...rect,
+        x: rect.x + (frameAdj?.offsetX ?? 0),
+        y: rect.y + (frameAdj?.offsetY ?? 0),
+        radius: frameAdj?.radius ?? rect.radius,
+      };
       const img = await loadImageForExport(photo.url);
-      drawPhotoInRect(ctx, img, rect, slot);
+      drawPhotoInRect(ctx, img, adjustedRect, slot);
     }
   }
+  ctx.restore();
 
   // Draw scrim if overlay layout
   if (geometry.textBox.hasScrim && (slide.headline.trim() || slide.quote.trim())) {
     const mainRect = photoRects[0];
     if (mainRect) {
+      const rx = mainRect.x + collageOffsetX;
+      const ry = mainRect.y + collageOffsetY;
       ctx.save();
-      drawRoundedRectPath(
-        ctx,
-        mainRect.x,
-        mainRect.y,
-        mainRect.w,
-        mainRect.h,
-        mainRect.radius
-      );
+      drawRoundedRectPath(ctx, rx, ry, mainRect.w, mainRect.h, mainRect.radius);
       ctx.clip();
 
-      const scrimTop = mainRect.y + mainRect.h * 0.42;
-      const grad = ctx.createLinearGradient(0, scrimTop, 0, mainRect.y + mainRect.h);
+      const scrimTop = ry + mainRect.h * 0.42;
+      const grad = ctx.createLinearGradient(0, scrimTop, 0, ry + mainRect.h);
       grad.addColorStop(0, "rgba(0, 0, 0, 0)");
       grad.addColorStop(0.55, "rgba(0, 0, 0, 0.52)");
       grad.addColorStop(1, "rgba(0, 0, 0, 0.84)");
       ctx.fillStyle = grad;
-      ctx.fillRect(mainRect.x, scrimTop, mainRect.w, mainRect.y + mainRect.h - scrimTop);
+      ctx.fillRect(rx, scrimTop, mainRect.w, ry + mainRect.h - scrimTop);
       ctx.restore();
     }
   }
@@ -577,7 +617,9 @@ export async function downloadAllSlidesAsZip(
       slides[i],
       photosMap,
       scale,
-      i > 0 ? slides[i - 1] : null
+      i > 0 ? slides[i - 1] : null,
+      i,
+      slides.length
     );
     const padded = String(i + 1).padStart(2, "0");
     zip.file(`${padded}-${safeTitle}.png`, blob);

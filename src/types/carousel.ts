@@ -353,9 +353,22 @@ export interface CarouselSlide {
   gutterSize: number; // px in 1080x1350 space (0-64)
   seamlessOverlay: boolean;
   photoSlots: PhotoSlot[];
+
+  // Latar belakang foto & sambungan antar-slide (sebelum & sesudahnya)
   bgPhotoId?: string | null;
   bgPhotoBlur?: number; // 0 - 36, default 14
   bgPhotoDim?: number; // 0 - 0.85, default 0.35
+  bgPhotoScale?: number; // 0.6 - 3.5, default 1
+  bgPhotoOffsetX?: number; // -100 - 100 (%), default 0
+  bgPhotoOffsetY?: number; // -100 - 100 (%), default 0
+  bgSpanPrev?: boolean; // tarik/sambungkan latar ke slide sebelumnya
+  bgSpanNext?: boolean; // tarik/sambungkan latar ke slide berikutnya
+
+  // Posisi & pergeseran kolase bebas / melintasi batas antar-slide
+  collageOffsetX?: number; // px offset horizontal kolase (-1080..1080)
+  collageOffsetY?: number; // px offset vertikal kolase (-1350..1350)
+  collageRotation?: number; // derajat rotasi blok kolase (-45..45)
+
   frameAdjustments?: Record<string, SlotFrameAdjustment>;
   customTexts?: CustomTextLayer[];
   overlayImages?: DesignOverlayImage[];

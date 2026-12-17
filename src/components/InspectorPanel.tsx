@@ -376,6 +376,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   const bgOffsetX = slide.bgPhotoOffsetX ?? 0;
   const bgOffsetY = slide.bgPhotoOffsetY ?? 0;
 
+  const collageOffsetX = slide.collageOffsetX ?? 0;
+  const collageOffsetY = slide.collageOffsetY ?? 0;
+  const collageRotation = slide.collageRotation ?? 0;
+
   return (
     <aside
       aria-label="Panel Editor Slide"
@@ -1062,7 +1066,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               )}
             </div>
 
-            {/* Background Foto dari Perangkat + Ukuran & Posisi Tersambung */}
+            {/* Background Foto dari Perangkat + Sambungan Slide Sebelum/Sesudahnya */}
             <div className="space-y-3 border-t border-white/10 pt-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-zinc-300">
@@ -1081,7 +1085,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   {slide.bgPhotoId && (
                     <button
                       type="button"
-                      onClick={() => onUpdateSlide({ bgPhotoId: null })}
+                      onClick={() =>
+                        onUpdateSlide({
+                          bgPhotoId: null,
+                          bgSpanPrev: false,
+                          bgSpanNext: false,
+                        })
+                      }
                       className="text-[11px] text-rose-400 hover:underline"
                     >
                       Hapus
@@ -1112,11 +1122,42 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
               {slide.bgPhotoId && (
                 <div className="space-y-2.5 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
+                  {/* Sambung ke slide sebelum & sesudahnya */}
+                  <div className="space-y-1.5">
+                    <span className="block text-[11px] font-medium text-zinc-300">
+                      Rentang Latar Antar-Slide
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <label className="flex cursor-pointer items-center justify-between rounded border border-white/15 bg-[#16161A] px-2 py-1.5 text-[10px] text-zinc-200">
+                        <span>Ke Slide Sebelumnya</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(slide.bgSpanPrev)}
+                          onChange={(e) =>
+                            onUpdateSlide({ bgSpanPrev: e.target.checked })
+                          }
+                          className="h-3.5 w-3.5 accent-[#F2B705]"
+                        />
+                      </label>
+                      <label className="flex cursor-pointer items-center justify-between rounded border border-white/15 bg-[#16161A] px-2 py-1.5 text-[10px] text-zinc-200">
+                        <span>Ke Slide Berikutnya</span>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(slide.bgSpanNext)}
+                          onChange={(e) =>
+                            onUpdateSlide({ bgSpanNext: e.target.checked })
+                          }
+                          className="h-3.5 w-3.5 accent-[#F2B705]"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
                   {/* Preset background tersambung antar-slide */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-medium text-zinc-300">
-                        Latar Tersambung Antar-Slide
+                        Preset Posisi Latar
                       </span>
                       <button
                         type="button"
@@ -1125,11 +1166,13 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                             bgPhotoScale: 1,
                             bgPhotoOffsetX: 0,
                             bgPhotoOffsetY: 0,
+                            bgSpanPrev: false,
+                            bgSpanNext: false,
                           })
                         }
                         className="text-[10px] font-medium text-[#F2B705] hover:underline"
                       >
-                        Reset Ukuran
+                        Reset Latar
                       </button>
                     </div>
                     <div className="grid grid-cols-3 gap-1">
@@ -1430,6 +1473,120 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
 
         {tab === "photo" && (
           <>
+            {/* Geser & Rotasi Blok Kolase Bebas + Antar-Slide */}
+            <div className="space-y-2.5 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-200">
+                  Geser Kolase (Bebas & Antar-Slide)
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateSlide({
+                      collageOffsetX: 0,
+                      collageOffsetY: 0,
+                      collageRotation: 0,
+                    })
+                  }
+                  className="text-[11px] font-medium text-[#F2B705] hover:underline"
+                >
+                  Reset Kolase
+                </button>
+              </div>
+
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                  <span>Geser Horizontal Kolase</span>
+                  <span className="font-ui-mono text-zinc-200">
+                    {collageOffsetX > 0
+                      ? `+${collageOffsetX}px`
+                      : `${collageOffsetX}px`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-900}
+                  max={900}
+                  step={5}
+                  value={collageOffsetX}
+                  onChange={(e) =>
+                    onUpdateSlide({ collageOffsetX: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#F2B705]"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                  <span>Geser Vertikal Kolase</span>
+                  <span className="font-ui-mono text-zinc-200">
+                    {collageOffsetY > 0
+                      ? `+${collageOffsetY}px`
+                      : `${collageOffsetY}px`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-900}
+                  max={900}
+                  step={5}
+                  value={collageOffsetY}
+                  onChange={(e) =>
+                    onUpdateSlide({ collageOffsetY: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#F2B705]"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                  <span>Kemiringan Kolase</span>
+                  <span className="font-ui-mono text-zinc-200">
+                    {collageRotation > 0
+                      ? `+${collageRotation}°`
+                      : `${collageRotation}°`}
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={-30}
+                  max={30}
+                  step={1}
+                  value={collageRotation}
+                  onChange={(e) =>
+                    onUpdateSlide({ collageRotation: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#F2B705]"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => onUpdateSlide({ collageOffsetX: -360 })}
+                  className="rounded border border-white/15 bg-[#16161A] px-1.5 py-1 text-[10px] text-zinc-200 hover:border-[#F2B705]"
+                >
+                  Nyebrang Kiri
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateSlide({ collageOffsetX: 0, collageOffsetY: 0 })
+                  }
+                  className="rounded border border-white/15 bg-[#16161A] px-1.5 py-1 text-[10px] text-zinc-200 hover:border-[#F2B705]"
+                >
+                  Tengah
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateSlide({ collageOffsetX: 360 })}
+                  className="rounded border border-white/15 bg-[#16161A] px-1.5 py-1 text-[10px] text-zinc-200 hover:border-[#F2B705]"
+                >
+                  Nyebrang Kanan
+                </button>
+              </div>
+            </div>
+
             {slide.photoSlots.length > 1 && (
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-300">
