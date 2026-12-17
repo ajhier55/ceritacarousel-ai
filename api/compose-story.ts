@@ -58,6 +58,10 @@ const STORY_RESPONSE_SCHEMA = {
               "grid-4-story",
               "bento-4-editorial",
               "seamless-bridge",
+              "editorial-narrative",
+"hero-peek",
+"twin-split",
+"stacked-collage",
             ],
           },
           headline: {
@@ -147,13 +151,13 @@ const STORY_RESPONSE_SCHEMA = {
 const MOOD_GUIDANCE: Record<string, string> = {
   auto: "Pilihkan mood visual terbaik secara otomatis ('editorial', 'cinematic', 'dynamic', atau 'scrapbook') sesuai pencahayaan, warna, dan subjek foto.",
   editorial:
-    "Gaya 'Editorial Puitis': banyak whitespace bersih (bgStyle 'white' atau 'cream'), kombinasikan 'editorial-frame', 'magazine-3-cover', 'asymmetric-2-l', 'quote-with-photos', tipografi serif elegan ('Playfair Display', 'Cormorant Garamond', 'Fraunces', 'Instrument Serif').",
+    "Gaya 'Editorial Puitis': banyak whitespace bersih (bgStyle 'white' atau 'cream'), kombinasikan 'editorial-frame', 'magazine-3-cover', 'asymmetric-2-l', 'quote-with-photos', tipografi serif elegan ('Playfair Display', 'Cormorant Garamond', 'Fraunces', 'Instrument Serif', 'editorial-narrative').",
   cinematic:
-    "Gaya 'Cinematic Triptych': latar gelap/hitam ('black'), manfaatkan 'triptych-3-stack', 'filmstrip-3-vertical', 'split-2-horizontal', 'seamless-bridge', font modern ('Syne', 'Space Grotesk', 'Cinzel', 'JetBrains Mono').",
+    "Gaya 'Cinematic Triptych': latar gelap/hitam ('black'), manfaatkan 'triptych-3-stack', 'filmstrip-3-vertical', 'split-2-horizontal', 'seamless-bridge', font modern ('Syne', 'Space Grotesk', 'Cinzel', 'JetBrains Mono', 'hero-peek', 'stacked-collage').",
   dynamic:
-    "Gaya 'Dynamic Action': kontras tinggi, teks tegas ('Anton', 'Bebas Neue', 'Oswald', 'Archivo Black', 'Bricolage Grotesque'), komposisi berani ('full-hero', 'bento-3-mosaic', 'bento-4-editorial', 'split-2-vertical', 'seamless-bridge').",
+    "Gaya 'Dynamic Action': kontras tinggi, teks tegas ('Anton', 'Bebas Neue', 'Oswald', 'Archivo Black', 'Bricolage Grotesque'), komposisi berani ('full-hero', 'bento-3-mosaic', 'bento-4-editorial', 'split-2-vertical', 'seamless-bridge', 'hero-peek', 'twin-split').",
   scrapbook:
-    "Gaya 'Scrapbook Hangat': latar krem hangat ('cream') atau 'dominant', kombinasikan 'polaroid-classic', 'grid-4-story', 'bento-3-mosaic', font tulisan tangan/jurnal ('Caveat', 'Satisfy', 'Kalam', 'Fredoka', 'Lora').",
+    "Gaya 'Scrapbook Hangat': latar krem hangat ('cream') atau 'dominant', kombinasikan 'polaroid-classic', 'grid-4-story', 'bento-3-mosaic', font tulisan tangan/jurnal ('Caveat', 'Satisfy', 'Kalam', 'Fredoka', 'Lora', 'editorial-narrative', 'twin-split', 'stacked-collage').",
 };
 
 async function callGeminiWithRetry<T>(fn: () => Promise<T>, maxRetries = 2): Promise<T> {
@@ -210,10 +214,10 @@ ATURAN KURASI & NARASI:
    - Slide tengah ('process' / 'detail'): Proses, interaksi, suasana, dan detail intim.
    - Slide akhir ('climax' / 'outro'): Klimaks atau penutup yang meninggalkan kesan hangat/reflektif.
    Setiap foto (photoIndex 0..${photos.length - 1}) sebisa mungkin digunakan minimal sekali agar tidak ada momen berharga yang terlewat, namun boleh mengelompokkan 2-4 foto dalam satu slide kolase.
-2. VARIASI LAYOUT WAJIB (14 template tersedia, jangan monoton!):
+2. VARIASI LAYOUT WAJIB (jangan monoton!):
    Jika jumlah foto >= 3, hasilkan minimal 3 slide dan WAJIB kombinasikan beragam template berikut sesuai orientasi & jumlah foto:
-   - 1 foto: 'full-hero', 'editorial-frame', 'polaroid-classic', 'seamless-bridge'.
-   - 2 foto: 'split-2-horizontal', 'split-2-vertical', 'asymmetric-2-l', 'quote-with-photos'.
+   - 1 foto: 'full-hero', 'editorial-frame', 'editorial-narrative', 'hero-peek', 'polaroid-classic', 'seamless-bridge'.
+   - 2 foto: 'split-2-horizontal', 'split-2-vertical', 'asymmetric-2-l', 'quote-with-photos', 'twin-split', 'stacked-collage'.
    - 3 foto: 'triptych-3-stack', 'bento-3-mosaic', 'magazine-3-cover', 'filmstrip-3-vertical'.
    - 4 foto: 'grid-4-story', 'bento-4-editorial'.
    Jangan pernah memakai layoutType yang sama persis untuk seluruh slide jika ada >= 2 slide!

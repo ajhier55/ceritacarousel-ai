@@ -471,6 +471,127 @@ export function computeSlideGeometry(slide: CarouselSlide): ComputedSlideGeometr
         bridgeLineY: slide.seamlessOverlay ? H - pad - textReserve - 4 : null,
       };
     }
+    case "editorial-narrative": {
+      const pad = Math.max(48, g + 24);
+      const photoW = Math.round((W - pad * 2 - innerGap) * 0.52);
+      const photoH = H - pad * 2 - 96;
+      const r = 18;
+      return {
+        photoRects: [{ x: pad, y: pad, w: photoW, h: photoH, radius: r }],
+        textBox: {
+          x: pad + photoW + innerGap + 24,
+          y: pad + 24,
+          w: W - pad - (pad + photoW + innerGap + 24),
+          h: photoH - 24,
+          hasScrim: false,
+          verticalAnchor: "top",
+        },
+        bridgeLineY: slide.seamlessOverlay ? pad + photoH + 36 : null,
+      };
+    }
+
+    case "hero-peek": {
+      const padX = Math.max(56, g + 24);
+      const padY = Math.max(72, g + 36);
+      const textReserve = hasText ? 210 : 0;
+      const peekW = 120;
+      const mainW = W - padX - peekW - innerGap;
+      const mainH = H - padY * 2 - textReserve - (hasText ? 16 : 0);
+      const r = 20;
+      return {
+        photoRects: [{ x: padX, y: padY, w: mainW, h: mainH, radius: r }],
+        peekRects: [
+          {
+            x: W - peekW + 24,
+            y: padY,
+            w: peekW,
+            h: mainH,
+            radius: r,
+            side: "right",
+            slotIndex: 0,
+          },
+        ],
+        textBox: {
+          x: padX + 8,
+          y: padY + mainH + 20,
+          w: W - padX * 2 - 16,
+          h: textReserve,
+          hasScrim: false,
+          verticalAnchor: "center",
+        },
+        bridgeLineY: slide.seamlessOverlay ? padY + mainH + 10 : null,
+      };
+    }
+
+    case "twin-split": {
+      const pad = Math.max(36, g);
+      const textReserve = hasText ? 220 : 0;
+      const photoY = pad + 20;
+      const photoH = H - photoY - pad - textReserve - (hasText ? 18 : 0);
+      const colW = Math.round((W - pad * 2 - innerGap) / 2);
+      const r = 16;
+      return {
+        photoRects: [
+          { x: pad, y: photoY, w: colW, h: photoH, radius: r },
+          { x: pad + colW + innerGap, y: photoY, w: colW, h: photoH, radius: r },
+        ],
+        textBox: {
+          x: pad + 12,
+          y: photoY + photoH + 20,
+          w: W - pad * 2 - 24,
+          h: textReserve,
+          hasScrim: false,
+          verticalAnchor: "center",
+        },
+        bridgeLineY: slide.seamlessOverlay ? photoY + photoH + 10 : null,
+      };
+    }
+
+    case "stacked-collage": {
+      const padX = Math.max(84, g + 44);
+      const padY = Math.max(64, g + 24);
+      const textReserve = hasText ? 190 : 0;
+      const availH = H - padY * 2 - textReserve - (hasText ? 16 : 0);
+      const cardH = Math.round((availH - innerGap) / 2);
+      const cardW = W - padX * 2;
+      const peekW = 72;
+      const r = 16;
+      return {
+        photoRects: [
+          { x: padX, y: padY, w: cardW, h: cardH, radius: r },
+          { x: padX, y: padY + cardH + innerGap, w: cardW, h: cardH, radius: r },
+        ],
+        peekRects: [
+          {
+            x: -24,
+            y: padY + 48,
+            w: peekW,
+            h: availH - 96,
+            radius: 12,
+            side: "left",
+            slotIndex: 0,
+          },
+          {
+            x: W - peekW + 24,
+            y: padY + 48,
+            w: peekW,
+            h: availH - 96,
+            radius: 12,
+            side: "right",
+            slotIndex: 1,
+          },
+        ],
+        textBox: {
+          x: padX + 8,
+          y: padY + availH + 18,
+          w: cardW - 16,
+          h: textReserve,
+          hasScrim: false,
+          verticalAnchor: "center",
+        },
+        bridgeLineY: slide.seamlessOverlay ? padY + availH + 8 : null,
+      };
+    }
   }
 }
 
@@ -730,4 +851,28 @@ export function hydrateSlidesFromAI(
       photoSlots: adaptedSlots,
     };
   });
+  export interface PeekRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius: number;
+  side: "left" | "right";
+  slotIndex?: number;
+}
+
+export interface ComputedSlideGeometry {
+  photoRects: Rect[];
+  peekRects?: PeekRect[];
+  textBox: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    hasScrim: boolean;
+    verticalAnchor: "top" | "bottom" | "center";
+  };
+  bridgeLineY: number | null;
+  polaroidCard?: Rect;
+}
 }

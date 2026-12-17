@@ -203,6 +203,28 @@ export async function renderSlideToBlob(
   }
 
   // Draw photos
+  // Draw seamless peek strips if present
+  if (slide.seamlessOverlay && geometry.peekRects?.length) {
+    for (const peek of geometry.peekRects) {
+      const slotIdx = peek.slotIndex ?? 0;
+      const slot = slide.photoSlots[slotIdx] || slide.photoSlots[0];
+      const photo = slot ? photosMap.get(slot.photoId) : undefined;
+      if (slot && photo) {
+        const img = await loadImageForExport(photo.url);
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        drawPhotoInRect(ctx, img, peek, {
+          ...slot,
+          fit: "cover",
+          customCrop: undefined,
+          zoom: 1,
+          panX: 0,
+          panY: 0,
+        });
+        ctx.restore();
+      }
+    }
+  }
   for (let i = 0; i < geometry.photoRects.length; i++) {
     const rect = geometry.photoRects[i];
     const slot = slide.photoSlots[i];

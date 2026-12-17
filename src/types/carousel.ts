@@ -10,6 +10,10 @@ export type MoodTheme =
 export type SlideLayoutType =
   | "full-hero"
   | "editorial-frame"
+  | "editorial-narrative"
+  | "hero-peek"
+  | "twin-split"
+  | "stacked-collage"
   | "polaroid-classic"
   | "split-2-horizontal"
   | "split-2-vertical"
@@ -194,6 +198,34 @@ export const LAYOUT_OPTIONS: Array<{
     slotCount: 4,
     category: "3-4",
     description: "1 foto lebar di atas + 3 thumbnail sejajar di bawah",
+  },
+  {
+    id: "editorial-narrative",
+    label: "Editorial Narasi",
+    slotCount: 1,
+    category: "1",
+    description: "1 foto berbingkai di sisi + kolom teks cerita & ajakan",
+  },
+  {
+    id: "hero-peek",
+    label: "Hero + Peek",
+    slotCount: 1,
+    category: "1",
+    description: "Foto utama berbingkai dengan potongan lanjutan di tepi",
+  },
+  {
+    id: "twin-split",
+    label: "Twin Split",
+    slotCount: 2,
+    category: "2",
+    description: "2 bingkai berdampingan dengan narasi ringkas di bawah",
+  },
+  {
+    id: "stacked-collage",
+    label: "Kolase Bertumpuk",
+    slotCount: 2,
+    category: "2",
+    description: "2 bingkai foto bertumpuk vertikal dengan tepi bersambung",
   },
 ];
 

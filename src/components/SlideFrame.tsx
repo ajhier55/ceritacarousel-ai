@@ -408,6 +408,46 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
             )}
 
           {/* Photo slots */}
+          {/* Seamless peek / bleed strips on left or right edges */}
+          {slide.seamlessOverlay &&
+            geometry.peekRects?.map((peek, pIdx) => {
+              const slotIdx = peek.slotIndex ?? 0;
+              const slot = slide.photoSlots[slotIdx] || slide.photoSlots[0];
+              const photo = slot ? photosMap.get(slot.photoId) : undefined;
+              if (!photo || !slot) return null;
+
+              return (
+                <div
+                  key={`peek-${pIdx}`}
+                  style={{
+                    position: "absolute",
+                    left: `${peek.x}px`,
+                    top: `${peek.y}px`,
+                    width: `${peek.w}px`,
+                    height: `${peek.h}px`,
+                    borderRadius: `${peek.radius}px`,
+                    overflow: "hidden",
+                    opacity: 0.72,
+                    pointerEvents: "none",
+                    zIndex: 5,
+                    boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+                  }}
+                >
+                  <img
+                    src={photo.url}
+                    alt={photo.fileName}
+                    draggable={false}
+                    referrerPolicy="no-referrer"
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      objectPosition: `${slot.focusX}% ${slot.focusY}%`,
+                    }}
+                  />
+                </div>
+              );
+            })}
           {geometry.photoRects.map((rect, slotIdx) => {
             const slot = slide.photoSlots[slotIdx];
             const photo = slot ? photosMap.get(slot.photoId) : undefined;
