@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CeritaCarousel AI — Studio Kolase Instagram Carousel</title>
+    <meta name="description" content="Studio pembuat kolase Instagram Carousel otomatis dengan AI Art Director, anti-crop cerdas, pratinjau seamless 4:5, dan ekspor PNG resolusi tinggi." />
+    <meta property="og:title" content="CeritaCarousel AI — Studio Kolase Instagram Carousel" />
+    <meta property="og:description" content="Studio pembuat kolase Instagram Carousel otomatis dengan AI Art Director, anti-crop cerdas, pratinjau seamless 4:5, dan ekspor PNG resolusi tinggi." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+href="https://fonts.googleapis.com/css2?family=Anton&family=Bebas+Neue&family=Bricolage+Grotesque:wght@500;600;..."
+      rel="stylesheet"
+    />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#111111" />
+  </head>
+  <body class="bg-[#0A0A0C] text-[#F4F4F5] antialiased selection:bg-[#F2B705] selection:text-[#0A0A0C]">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.log('SW registration failed:', err);
+      });
+    });
+  }
+</script>
+  </body>
+</html>
+

@@ -1,0 +1,6 @@
+{
+  "name": "CeritaCarousel AI",
+  "description": "Studio pembuat kolase Instagram Carousel otomatis dengan AI Art Director, anti-crop cerdas, pratinjau seamless 4:5, dan ekspor PNG resolusi tinggi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
