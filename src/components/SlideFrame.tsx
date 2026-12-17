@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -61,6 +61,7 @@ interface SlideFrameProps {
 export const SlideFrame: React.FC<SlideFrameProps> = ({
   slide,
   prevSlide,
+  nextSlide,
   index,
   totalSlides,
   previewWidth,
@@ -81,6 +82,8 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
   onDeleteSlide,
   onDownloadSlide,
 }) => {
+  const [frameMoveMode, setFrameMoveMode] = useState<boolean>(false);
+
   const scaleFactor = previewWidth / SLIDE_WIDTH;
   const previewHeight = Math.round(SLIDE_HEIGHT * scaleFactor);
   const geometry = computeSlideGeometry(slide);
@@ -88,12 +91,29 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
   const bgColor = resolveSlideBgColor(slide, photosMap);
   const layoutMeta = LAYOUT_OPTIONS.find((l) => l.id === slide.layoutType);
 
+  const collageOffsetX = slide.collageOffsetX ?? 0;
+  const collageOffsetY = slide.collageOffsetY ?? 0;
+  const collageRotation = slide.collageRotation ?? 0;
+
+  const spanPrev = Boolean(slide.bgSpanPrev && index > 0);
+  const spanNext = Boolean(slide.bgSpanNext && index < totalSlides - 1);
+  const hasBgSpan = spanPrev || spanNext;
+
+  const hasCollageBleed =
+    Math.abs(collageOffsetX) > 2 ||
+    Math.abs(collageOffsetY) > 2 ||
+    Math.abs(collageRotation) > 0.5 ||
+    hasBgSpan;
+
   const dragState = useRef<{
+    mode: "photo" | "frame";
     slotId: string;
     startX: number;
     startY: number;
     origPanX: number;
     origPanY: number;
+    origCollageX: number;
+    origCollageY: number;
     origCrop?: { x: number; y: number; w: number; h: number };
     fit: "cover" | "contain";
     slotDisplayW: number;
@@ -118,12 +138,16 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
     } catch {
       // Safe fallback
     }
+    const useFrameMove = Boolean(frameMoveMode || e.altKey);
     dragState.current = {
+      mode: useFrameMove ? "frame" : "photo",
       slotId: slot.id,
       startX: e.clientX,
       startY: e.clientY,
       origPanX: slot.panX,
       origPanY: slot.panY,
+      origCollageX: collageOffsetX,
+      origCollageY: collageOffsetY,
       origCrop: slot.customCrop ? { ...slot.customCrop } : undefined,
       fit: slot.fit,
       slotDisplayW: Math.max(24, rectW * scaleFactor),
@@ -135,6 +159,23 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
     if (!dragState.current) return;
     const dx = e.clientX - dragState.current.startX;
     const dy = e.clientY - dragState.current.startY;
+
+    if (dragState.current.mode === "frame" && onUpdateSlide) {
+      const stageDx = dx / scaleFactor;
+      const stageDy = dy / scaleFactor;
+      onUpdateSlide({
+        collageOffsetX: Math.max(
+          -900,
+          Math.min(900, Math.round(dragState.current.origCollageX + stageDx))
+        ),
+        collageOffsetY: Math.max(
+          -900,
+          Math.min(900, Math.round(dragState.current.origCollageY + stageDy))
+        ),
+      });
+      return;
+    }
+
     const { origCrop, fit, slotDisplayW, slotDisplayH } = dragState.current;
 
     if (fit === "cover" && origCrop) {
@@ -285,13 +326,7 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
   const activeRect =
     activeSlotIndex >= 0 ? photoRects[activeSlotIndex] : null;
 
-  const collageOffsetX = slide.collageOffsetX ?? 0;
-  const collageOffsetY = slide.collageOffsetY ?? 0;
-  const collageRotation = slide.collageRotation ?? 0;
-  const hasCollageBleed =
-    Math.abs(collageOffsetX) > 2 ||
-    Math.abs(collageOffsetY) > 2 ||
-    Math.abs(collageRotation) > 0.5;
+  const bgPhoto = slide.bgPhotoId ? photosMap.get(slide.bgPhotoId) : null;
 
   return (
     <div
@@ -411,20 +446,14 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
           }`}
         >
           {/* 1. Background Foto + Skala + Offset + Sambungan Slide Sebelum/Sesudahnya */}
-          {slide.bgPhotoId &&
+          {bgPhoto &&
             (() => {
-              const bgPhoto = photosMap.get(slide.bgPhotoId);
-              if (!bgPhoto) return null;
               const blurPx = slide.bgPhotoBlur ?? 14;
               const dimOpacity = slide.bgPhotoDim ?? 0.35;
               const bgScale = slide.bgPhotoScale ?? 1;
               const bgOffsetX = slide.bgPhotoOffsetX ?? 0;
               const bgOffsetY = slide.bgPhotoOffsetY ?? 0;
 
-              const spanPrev = Boolean(slide.bgSpanPrev && index > 0);
-              const spanNext = Boolean(
-                slide.bgSpanNext && index < totalSlides - 1
-              );
               const spanCount = 1 + (spanPrev ? 1 : 0) + (spanNext ? 1 : 0);
               const spanLeftPx = spanPrev ? -SLIDE_WIDTH : 0;
               const spanWidthPx = SLIDE_WIDTH * spanCount;
@@ -441,7 +470,7 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
                     top: 0,
                     width: `${spanWidthPx}px`,
                     height: `${SLIDE_HEIGHT}px`,
-                    overflow: "hidden",
+                    overflow: hasBgSpan ? "visible" : "hidden",
                     pointerEvents: "none",
                     zIndex: 1,
                   }}
@@ -546,7 +575,7 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
               );
             })}
 
-          {/* Photo Collage Container (bisa digeser & dimiringkan melintasi antar-slide) */}
+          {/* Photo Collage Container (bingkai kolase ikut bergeser & miring melintasi slide) */}
           <div
             style={{
               position: "absolute",
@@ -587,7 +616,9 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
                   className={`overflow-hidden bg-zinc-900 ${
                     slot
                       ? isActive
-                        ? "cursor-grab touch-none active:cursor-grabbing"
+                        ? frameMoveMode
+                          ? "cursor-move touch-none"
+                          : "cursor-grab touch-none active:cursor-grabbing"
                         : "cursor-pointer"
                       : ""
                   } ${
@@ -892,177 +923,162 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
                   outlineOffset: "16px",
                   borderRadius: "10px",
                 }}
-                className="touch-none hover:outline hover:outline-[2px] hover:outline-dashed hover:outline-[#F2B705]/55 hover:outline-offset-[14px] active:cursor-grabbing"
+                className="touch-none hover:outline hover:outline-2 hover:outline-dashed hover:outline-[#F2B705]/60"
               >
-                {isActive && activeElement === "text" && (
+                {slide.headline.trim() && (
+                  <h2
+                    style={{
+                      fontFamily: `"${slide.fontFamily}", Georgia, serif`,
+                      fontWeight: headlineWeight,
+                      fontSize: `${slide.headlineSize}px`,
+                      lineHeight: 1.14,
+                      margin: 0,
+                      whiteSpace: "pre-line",
+                    }}
+                  >
+                    {slide.headline}
+                  </h2>
+                )}
+                {slide.quote.trim() && (
+                  <p
+                    style={{
+                      fontFamily: `"${quoteFontFamily}", sans-serif`,
+                      fontWeight: 400,
+                      fontSize: `${slide.quoteSize}px`,
+                      lineHeight: 1.48,
+                      opacity: 0.88,
+                      margin: slide.headline.trim() ? "18px 0 0 0" : 0,
+                      whiteSpace: "pre-line",
+                    }}
+                  >
+                    {slide.quote}
+                  </p>
+                )}
+
+                {isActive && activeElement === "text" && onUpdateSlide && (
                   <div
                     onPointerDown={(e) => handleTextPointerDown(e, "rotate")}
                     onPointerMove={handleTextPointerMove}
                     onPointerUp={handleTextPointerUp}
                     onPointerCancel={handleTextPointerUp}
-                    title="Tarik untuk memiringkan teks"
+                    title="Seret untuk memiringkan / memutar teks"
                     style={{
                       position: "absolute",
-                      top: "-72px",
-                      left: "50%",
-                      transform: "translateX(-50%)",
+                      right: "-22px",
+                      top: "-22px",
                       width: "44px",
                       height: "44px",
+                      borderRadius: "9999px",
+                      backgroundColor: "#F2B705",
+                      color: "#0A0A0C",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxShadow: "0 4px 14px rgba(0,0,0,0.4)",
+                      cursor: "grab",
+                      pointerEvents: "auto",
                     }}
-                    className="flex cursor-grab items-center justify-center rounded-full border-2 border-[#0A0A0C] bg-[#F2B705] text-[#0A0A0C] shadow-lg active:cursor-grabbing"
+                    className="touch-none"
                   >
                     <RotateCw className="h-5 w-5" />
-                  </div>
-                )}
-
-                {slide.headline.trim() && (
-                  <div
-                    style={{
-                      fontFamily: `"${slide.fontFamily}", Georgia, serif`,
-                      fontSize: `${slide.headlineSize}px`,
-                      fontWeight: headlineWeight,
-                      lineHeight: 1.14,
-                      whiteSpace: "pre-wrap",
-                    }}
-                  >
-                    {slide.headline}
-                  </div>
-                )}
-                {slide.quote.trim() && (
-                  <div
-                    style={{
-                      fontFamily: `"${quoteFontFamily}", sans-serif`,
-                      fontSize: `${slide.quoteSize}px`,
-                      fontWeight: 400,
-                      lineHeight: 1.48,
-                      opacity: 0.88,
-                      marginTop: slide.headline.trim() ? "18px" : "0px",
-                      whiteSpace: "pre-wrap",
-                    }}
-                  >
-                    {slide.quote}
                   </div>
                 )}
               </div>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Screen-space floating adjustment bar for text */}
-        {isActive &&
-          activeElement === "text" &&
-          onUpdateSlide &&
-          (slide.headline.trim() || slide.quote.trim()) && (
-            <div
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
-              className="absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-[#141418]/95 px-2.5 py-1.5 text-[11px] text-zinc-200 shadow-xl backdrop-blur"
-            >
+      {/* Quick Action Bar for Active Photo Slot */}
+      {isActive && activeSlot && activeRect && (
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-white/10 bg-[#141418] px-2.5 py-1.5 text-xs">
+          <div className="flex items-center gap-1">
+            {onUpdateSlide && (
               <button
                 type="button"
-                title="Rotasi -10°"
-                onClick={() =>
-                  onUpdateSlide({
-                    textRotation: Math.max(
-                      -90,
-                      (slide.textRotation ?? 0) - 10
-                    ),
-                  })
-                }
-                className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/10"
+                onClick={() => setFrameMoveMode((v) => !v)}
+                title="Alihkan seret antara isi foto dan bingkai kolase"
+                className={`inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                  frameMoveMode
+                    ? "bg-[#F2B705] text-[#0A0A0C]"
+                    : "bg-white/10 text-zinc-200 hover:bg-white/20"
+                }`}
               >
-                <RotateCcw className="h-3.5 w-3.5" />
+                <Move className="h-3 w-3" />
+                {frameMoveMode ? "Geser Bingkai" : "Geser Foto"}
               </button>
-              <button
-                type="button"
-                title="Rotasi +10°"
-                onClick={() =>
-                  onUpdateSlide({
-                    textRotation: Math.min(90, (slide.textRotation ?? 0) + 10),
-                  })
-                }
-                className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/10"
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </button>
-              <span className="font-ui-mono px-1 text-[10px] text-[#F2B705]">
-                {slide.textRotation ?? 0}°
-              </span>
-              <button
-                type="button"
-                title="Reset posisi & rotasi teks"
-                onClick={() =>
-                  onUpdateSlide({
-                    textOffsetX: 0,
-                    textOffsetY: 0,
-                    textRotation: 0,
-                  })
-                }
-                className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-zinc-200 hover:bg-white/20"
-              >
-                Reset
-              </button>
-            </div>
-          )}
-
-        {/* Screen-space floating quick bar for active photo */}
-        {isActive && activeElement !== "text" && activeSlot && activeRect && (
-          <div
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            className="absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-[#141418]/95 px-2.5 py-1.5 text-[11px] text-zinc-200 shadow-xl backdrop-blur"
-          >
-            <span className="inline-flex items-center gap-1 px-1 text-[10px] text-zinc-400">
-              <Move className="h-3 w-3 text-[#F2B705]" />
-              Geser
-            </span>
+            )}
             <button
               type="button"
-              title="Perkecil zoom"
               onClick={() =>
                 onUpdateSlot(activeSlot.id, {
                   zoom: Math.max(
                     0.5,
-                    Math.round((activeSlot.zoom - 0.1) * 100) / 100
+                    Math.round((activeSlot.zoom - 0.15) * 100) / 100
                   ),
                 })
               }
-              className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/10"
+              title="Perkecil foto"
+              className="flex h-7 w-7 items-center justify-center rounded text-zinc-300 hover:bg-white/10"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
-            <span className="font-ui-mono px-1 text-[10px] text-[#F2B705]">
+            <span className="font-ui-mono min-w-[42px] text-center text-[11px] text-zinc-300">
               {Math.round(activeSlot.zoom * 100)}%
             </span>
             <button
               type="button"
-              title="Perbesar zoom"
               onClick={() =>
                 onUpdateSlot(activeSlot.id, {
                   zoom: Math.min(
                     3,
-                    Math.round((activeSlot.zoom + 0.1) * 100) / 100
+                    Math.round((activeSlot.zoom + 0.15) * 100) / 100
                   ),
                 })
               }
-              className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/10"
+              title="Perbesar foto"
+              className="flex h-7 w-7 items-center justify-center rounded text-zinc-300 hover:bg-white/10"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
+          </div>
+
+          <div className="flex items-center gap-1">
             <button
               type="button"
-              title="Crop foto manual"
               onClick={() =>
                 onOpenCropModal(activeSlot.id, activeRect.w, activeRect.h)
               }
-              className="inline-flex items-center gap-1 rounded-full bg-[#F2B705]/20 px-2 py-0.5 text-[10px] font-medium text-[#F2B705] hover:bg-[#F2B705]/30"
+              className="inline-flex items-center gap-1 rounded bg-[#F2B705]/15 px-2 py-1 text-[11px] font-medium text-[#F2B705] hover:bg-[#F2B705]/25"
             >
               <Crop className="h-3 w-3" />
               Crop
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateSlot(activeSlot.id, {
+                  panX: 0,
+                  panY: 0,
+                  zoom: 1,
+                  focusX: 50,
+                  focusY: 50,
+                  customCrop: undefined,
+                });
+                onUpdateSlide?.({
+                  collageOffsetX: 0,
+                  collageOffsetY: 0,
+                  collageRotation: 0,
+                });
+              }}
+              title="Reset posisi foto & bingkai"
+              className="flex h-7 w-7 items-center justify-center rounded text-zinc-400 hover:bg-white/10 hover:text-zinc-200"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+            </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

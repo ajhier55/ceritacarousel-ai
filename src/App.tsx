@@ -632,7 +632,9 @@ export default function App() {
         slide,
         photosMap,
         exportScale,
-        idx > 0 ? slides[idx - 1] : null
+        idx > 0 ? slides[idx - 1] : null,
+        idx,
+        slides.length
       );
       const padded = String(idx + 1).padStart(2, "0");
       triggerBlobDownload(blob, `${padded}-ceritacarousel-4x5.png`);
@@ -674,6 +676,25 @@ export default function App() {
       setExportStatus(null);
     }
   };
+
+  const cropModalData = useMemo(() => {
+    if (!cropModalTarget) return null;
+    const targetSlide = slides.find((s) => s.id === cropModalTarget.slideId);
+    if (!targetSlide) return null;
+    const targetSlot = targetSlide.photoSlots.find(
+      (sl) => sl.id === cropModalTarget.slotId
+    );
+    if (!targetSlot) return null;
+    const targetPhoto = photosMap.get(targetSlot.photoId);
+    if (!targetPhoto) return null;
+    return {
+      slide: targetSlide,
+      slot: targetSlot,
+      photo: targetPhoto,
+      rectW: cropModalTarget.rectW,
+      rectH: cropModalTarget.rectH,
+    };
+  }, [cropModalTarget, photosMap, slides]);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#0A0A0C] text-[#F4F4F5]">
@@ -955,50 +976,49 @@ export default function App() {
                     key={slide.id}
                     slide={slide}
                     prevSlide={idx > 0 ? slides[idx - 1] : null}
-                    index={idx}
+                    nextSlide={idx < slides.length - 1 ? slides[idx + 1] : null}
+                    slideIndex={idx}
                     totalSlides={slides.length}
-                    previewWidth={effectivePreviewWidth}
-                    isActive={activeSlide?.id === slide.id}
-                    activeSlotId={activeSlotId}
-                    activeElement={activeElement}
                     seamlessMode={seamlessMode}
+                    index={idx}
+                    total={slides.length}
                     photosMap={photosMap}
-                    onSelectSlide={() => {
-                      setActiveSlideId(slide.id);
-                      if (
-                        !slide.photoSlots.some((sl) => sl.id === activeSlotId)
-                      ) {
-                        setActiveSlotId(slide.photoSlots[0]?.id ?? null);
-                      }
-                    }}
+                    previewWidth={effectivePreviewWidth}
+                    isSelected={activeSlide?.id === slide.id}
+                    activeSlotId={activeSlotId}
+                    onSelectSlide={() => setActiveSlideId(slide.id)}
                     onSelectSlot={(slotId) => {
+                      setActiveSlideId(slide.id);
                       setActiveSlotId(slotId);
-                      setActiveElement("photo");
-                      setInspectorTab("photo");
                     }}
-                    onSelectText={() => {
-                      setActiveElement("text");
-                      setInspectorTab("text");
+                    onSelectElement={(el) => {
+                      setActiveSlideId(slide.id);
+                      setActiveElement(el);
+                      setInspectorTab(el === "text" ? "text" : "photo");
                     }}
                     onUpdateSlide={(patch) => updateSlideById(slide.id, patch)}
                     onUpdateSlot={(slotId, patch) =>
                       updateSlotById(slide.id, slotId, patch)
                     }
-                    onOpenCropModal={(slotId, rectW, rectH) =>
+                    onOpenCropModal={(slotId) => {
+                      const geom = computeSlideGeometry(slide);
+                      const slotIdx = Math.max(
+                        0,
+                        slide.photoSlots.findIndex((s) => s.id === slotId)
+                      );
+                      const rect = geom.photoRects[slotIdx] || geom.photoRects[0];
                       setCropModalTarget({
                         slideId: slide.id,
                         slotId,
-                        rectW,
-                        rectH,
-                      })
-                    }
-                    onRerollLayout={() => rerollSlideLayout(slide.id)}
-                    onMoveSlide={(dir) => moveSlide(idx, dir)}
-                    onDuplicateSlide={() => duplicateSlide(slide)}
-                    onDeleteSlide={() => deleteSlide(slide.id)}
-                    onDownloadSlide={() =>
-                      void handleDownloadSingleSlide(slide, idx)
-                    }
+                        rectW: rect?.w ?? 900,
+                        rectH: rect?.h ?? 900,
+                      });
+                    }}
+                    onMoveLeft={() => moveSlide(idx, -1)}
+                    onMoveRight={() => moveSlide(idx, 1)}
+                    onDuplicate={() => duplicateSlide(slide)}
+                    onDelete={() => deleteSlide(slide.id)}
+                    onDownload={() => handleDownloadSingleSlide(slide, idx)}
                   />
                 ))}
               </div>
@@ -1011,72 +1031,57 @@ export default function App() {
           slide={activeSlide}
           activeSlotId={activeSlotId}
           activeTab={inspectorTab}
-          onTabChange={(nextTab) => {
-            setInspectorTab(nextTab);
-            if (nextTab === "text") setActiveElement("text");
-            if (nextTab === "photo") setActiveElement("photo");
-          }}
+          onTabChange={setInspectorTab}
           photos={photos}
           photosMap={photosMap}
-          onSelectSlot={(slotId) => {
-            setActiveSlotId(slotId);
-            setActiveElement("photo");
+          onSelectSlot={(slotId) => setActiveSlotId(slotId)}
+          onUpdateSlide={(patch) => {
+            if (activeSlide) updateSlideById(activeSlide.id, patch);
           }}
-          onUpdateSlide={(patch) =>
-            activeSlide && updateSlideById(activeSlide.id, patch)
-          }
-          onChangeLayout={(layout) =>
-            activeSlide && changeSlideLayout(activeSlide.id, layout)
-          }
-          onRerollLayout={() => activeSlide && rerollSlideLayout(activeSlide.id)}
-          onUpdateSlot={(slotId, patch) =>
-            activeSlide && updateSlotById(activeSlide.id, slotId, patch)
-          }
+          onChangeLayout={(layout) => {
+            if (activeSlide) changeSlideLayout(activeSlide.id, layout);
+          }}
+          onRerollLayout={() => {
+            if (activeSlide) rerollSlideLayout(activeSlide.id);
+          }}
+          onUpdateSlot={(slotId, patch) => {
+            if (activeSlide) updateSlotById(activeSlide.id, slotId, patch);
+          }}
           onOpenCropModal={(slotId) => {
             if (!activeSlide) return;
-            const slotIdx = activeSlide.photoSlots.findIndex(
-              (sl) => sl.id === slotId
-            );
             const geom = computeSlideGeometry(activeSlide);
-            const rect = geom.photoRects[Math.max(0, slotIdx)];
-            if (rect) {
-              setCropModalTarget({
-                slideId: activeSlide.id,
-                slotId,
-                rectW: rect.w,
-                rectH: rect.h,
-              });
-            }
+            const slotIdx = Math.max(
+              0,
+              activeSlide.photoSlots.findIndex((s) => s.id === slotId)
+            );
+            const rect = geom.photoRects[slotIdx] || geom.photoRects[0];
+            setCropModalTarget({
+              slideId: activeSlide.id,
+              slotId,
+              rectW: rect?.w ?? 900,
+              rectH: rect?.h ?? 900,
+            });
           }}
         />
       </main>
 
-      {/* Visual Crop Studio Modal */}
-      {cropModalTarget &&
-        (() => {
-          const targetSlide = slides.find(
-            (s) => s.id === cropModalTarget.slideId
-          );
-          const targetSlot = targetSlide?.photoSlots.find(
-            (sl) => sl.id === cropModalTarget.slotId
-          );
-          const targetPhoto = targetSlot
-            ? photosMap.get(targetSlot.photoId)
-            : undefined;
-          if (!targetSlide || !targetSlot || !targetPhoto) return null;
-          return (
-            <PhotoCropModal
-              photo={targetPhoto}
-              slot={targetSlot}
-              slotBoxW={cropModalTarget.rectW}
-              slotBoxH={cropModalTarget.rectH}
-              onClose={() => setCropModalTarget(null)}
-              onApply={(patch) =>
-                updateSlotById(targetSlide.id, targetSlot.id, patch)
-              }
-            />
-          );
-        })()}
+      {cropModalData && (
+        <PhotoCropModal
+          photo={cropModalData.photo}
+          slot={cropModalData.slot}
+          frameWidth={cropModalData.rectW}
+          frameHeight={cropModalData.rectH}
+          onClose={() => setCropModalTarget(null)}
+          onApply={(patch) => {
+            updateSlotById(
+              cropModalData.slide.id,
+              cropModalData.slot.id,
+              patch
+            );
+            setCropModalTarget(null);
+          }}
+        />
+      )}
     </div>
   );
 }
