@@ -54,6 +54,33 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number
+) {
+  const imgRatio = img.naturalWidth / Math.max(1, img.naturalHeight);
+  const boxRatio = dw / Math.max(1, dh);
+
+  let sx = 0;
+  let sy = 0;
+  let sw = img.naturalWidth;
+  let sh = img.naturalHeight;
+
+  if (imgRatio > boxRatio) {
+    sw = img.naturalHeight * boxRatio;
+    sx = (img.naturalWidth - sw) / 2;
+  } else {
+    sh = img.naturalWidth / boxRatio;
+    sy = (img.naturalHeight - sh) / 2;
+  }
+
+  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
+}
+
 function drawPhotoInRect(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement,
@@ -91,7 +118,6 @@ function drawPhotoInRect(
       baseH = baseW / imgRatio;
     }
   } else {
-    // contain
     if (imgRatio > boxRatio) {
       baseW = rect.w;
       baseH = baseW / imgRatio;
@@ -169,7 +195,7 @@ export async function renderSlideToBlob(
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT);
 
-  // 1. Background foto + blur + dim overlay
+  // 1. Background foto + ukuran/posisi tersambung + blur + dim overlay
   if (slide.bgPhotoId) {
     const bgPhoto = photosMap.get(slide.bgPhotoId);
     if (bgPhoto) {
@@ -177,26 +203,32 @@ export async function renderSlideToBlob(
         const bgImg = await loadImageForExport(bgPhoto.url);
         const blurPx = slide.bgPhotoBlur ?? 14;
         const dimOpacity = slide.bgPhotoDim ?? 0.35;
+        const bgScale = slide.bgPhotoScale ?? 1;
+        const bgOffsetX = slide.bgPhotoOffsetX ?? 0;
+        const bgOffsetY = slide.bgPhotoOffsetY ?? 0;
+
+        const frameW = SLIDE_WIDTH * bgScale;
+        const frameH = SLIDE_HEIGHT * bgScale;
+        const frameX =
+          (SLIDE_WIDTH - frameW) / 2 +
+          (bgOffsetX / 100) * (SLIDE_WIDTH * Math.max(0.5, bgScale - 0.5));
+        const frameY =
+          (SLIDE_HEIGHT - frameH) / 2 +
+          (bgOffsetY / 100) * (SLIDE_HEIGHT * Math.max(0.5, bgScale - 0.5));
+
+        const blurZoom = 1 + blurPx * 0.008;
+        const drawW = frameW * blurZoom;
+        const drawH = frameH * blurZoom;
+        const drawX = frameX - (drawW - frameW) / 2;
+        const drawY = frameY - (drawH - frameH) / 2;
 
         ctx.save();
         if (blurPx > 0) {
           ctx.filter = `blur(${blurPx}px)`;
         }
-        const overscan = 1 + blurPx * 0.015;
-        const bgRatio = bgImg.naturalWidth / Math.max(1, bgImg.naturalHeight);
-        const canvasRatio = SLIDE_WIDTH / SLIDE_HEIGHT;
-        let drawW = SLIDE_WIDTH * overscan;
-        let drawH = SLIDE_HEIGHT * overscan;
-        if (bgRatio > canvasRatio) {
-          drawH = SLIDE_HEIGHT * overscan;
-          drawW = drawH * bgRatio;
-        } else {
-          drawW = SLIDE_WIDTH * overscan;
-          drawH = drawW / bgRatio;
-        }
-        const drawX = (SLIDE_WIDTH - drawW) / 2;
-        const drawY = (SLIDE_HEIGHT - drawH) / 2;
-        ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        drawCoverImage(ctx, bgImg, drawX, drawY, drawW, drawH);
         ctx.restore();
 
         ctx.save();
@@ -307,8 +339,7 @@ export async function renderSlideToBlob(
   // Seamless editorial connecting line / overlay accent
   if (slide.seamlessOverlay && geometry.bridgeLineY !== null) {
     ctx.save();
-    const isDarkBg =
-      bgColor === "#0E0E11" || geometry.textBox.hasScrim;
+    const isDarkBg = bgColor === "#0E0E11" || geometry.textBox.hasScrim;
     ctx.strokeStyle =
       slide.layoutType === "seamless-bridge"
         ? "rgba(242, 183, 5, 0.8)"
@@ -550,7 +581,6 @@ export async function downloadAllSlidesAsZip(
     );
     const padded = String(i + 1).padStart(2, "0");
     zip.file(`${padded}-${safeTitle}.png`, blob);
-    // Yield briefly between slides so mobile browsers stay responsive and release memory
     await new Promise((r) => window.setTimeout(r, 16));
   }
 

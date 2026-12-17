@@ -266,6 +266,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   );
   const [customFontInput, setCustomFontInput] = useState("");
   const [fontCategoryIdx, setFontCategoryIdx] = useState<number>(0);
+  const [deviceBgPhoto, setDeviceBgPhoto] = useState<{
+    id: string;
+    fileName: string;
+    url: string;
+  } | null>(null);
 
   const tab = activeTab ?? internalTab;
   const setTab = (next: InspectorTab) => {
@@ -319,6 +324,37 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     });
   };
 
+  const handleDeviceBgUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!dataUrl) return;
+      const customId = `device-bg-${Date.now()}`;
+      setDeviceBgPhoto({ id: customId, fileName: file.name, url: dataUrl });
+      photosMap.set(customId, {
+        id: customId,
+        fileName: file.name,
+        url: dataUrl,
+        width: 1080,
+        height: 1350,
+        orientation: "Portrait",
+        dominantColor: "#18181B",
+        aiBase64: "",
+        aiMimeType: file.type || "image/jpeg",
+      });
+      onUpdateSlide({
+        bgPhotoId: customId,
+        bgPhotoScale: slide.bgPhotoScale ?? 1,
+        bgPhotoOffsetX: slide.bgPhotoOffsetX ?? 0,
+        bgPhotoOffsetY: slide.bgPhotoOffsetY ?? 0,
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
   const currentFrameAdj = activeSlot
     ? slide.frameAdjustments?.[activeSlot.id] ?? {}
     : {};
@@ -335,6 +371,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
       },
     });
   };
+
+  const bgScale = slide.bgPhotoScale ?? 1;
+  const bgOffsetX = slide.bgPhotoOffsetX ?? 0;
+  const bgOffsetY = slide.bgPhotoOffsetY ?? 0;
 
   return (
     <aside
@@ -1022,22 +1062,34 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               )}
             </div>
 
-            {/* Ganti Background Foto + Blur + Dim */}
-            <div className="space-y-2 border-t border-white/10 pt-4">
+            {/* Background Foto dari Perangkat + Ukuran & Posisi Tersambung */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-zinc-300">
                   Latar Belakang Foto
                 </span>
-                {slide.bgPhotoId && (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateSlide({ bgPhotoId: null })}
-                    className="text-[11px] text-rose-400 hover:underline"
-                  >
-                    Hapus Latar
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  <label className="cursor-pointer rounded bg-[#F2B705] px-2 py-0.5 text-[11px] font-semibold text-[#0A0A0C] hover:brightness-105">
+                    Pilih dari Perangkat
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleDeviceBgUpload}
+                    />
+                  </label>
+                  {slide.bgPhotoId && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSlide({ bgPhotoId: null })}
+                      className="text-[11px] text-rose-400 hover:underline"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
               </div>
+
               <select
                 value={slide.bgPhotoId ?? ""}
                 onChange={(e) =>
@@ -1045,7 +1097,12 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 }
                 className="w-full rounded-lg border border-white/15 bg-[#0B0B0D] px-2.5 py-2 text-xs text-zinc-100 focus:border-[#F2B705] focus:outline-none"
               >
-                <option value="">Warna Latar Standar</option>
+                <option value="">Tanpa Foto Latar (Warna Saja)</option>
+                {deviceBgPhoto && (
+                  <option value={deviceBgPhoto.id}>
+                    Perangkat — {deviceBgPhoto.fileName}
+                  </option>
+                )}
                 {photos.map((p, idx) => (
                   <option key={p.id} value={p.id}>
                     Foto #{idx + 1} — {p.fileName}
@@ -1054,37 +1111,172 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </select>
 
               {slide.bgPhotoId && (
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <label className="space-y-1 text-[11px] text-zinc-400">
-                    <span>Blur ({slide.bgPhotoBlur ?? 14}px)</span>
+                <div className="space-y-2.5 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
+                  {/* Preset background tersambung antar-slide */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-zinc-300">
+                        Latar Tersambung Antar-Slide
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSlide({
+                            bgPhotoScale: 1,
+                            bgPhotoOffsetX: 0,
+                            bgPhotoOffsetY: 0,
+                          })
+                        }
+                        className="text-[10px] font-medium text-[#F2B705] hover:underline"
+                      >
+                        Reset Ukuran
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSlide({
+                            bgPhotoScale: 2,
+                            bgPhotoOffsetX: -100,
+                            bgPhotoOffsetY: 0,
+                          })
+                        }
+                        className="rounded border border-white/15 bg-[#16161A] px-1.5 py-1 text-[10px] text-zinc-200 hover:border-[#F2B705]"
+                      >
+                        Kiri (Slide 1)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSlide({
+                            bgPhotoScale: 2,
+                            bgPhotoOffsetX: 100,
+                            bgPhotoOffsetY: 0,
+                          })
+                        }
+                        className="rounded border border-white/15 bg-[#16161A] px-1.5 py-1 text-[10px] text-zinc-200 hover:border-[#F2B705]"
+                      >
+                        Kanan (Slide 2)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateSlide({
+                            bgPhotoScale: 1.5,
+                            bgPhotoOffsetX: 0,
+                            bgPhotoOffsetY: 0,
+                          })
+                        }
+                        className="rounded border border-white/15 bg-[#16161A] px-1.5 py-1 text-[10px] text-zinc-200 hover:border-[#F2B705]"
+                      >
+                        Tengah (1.5×)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Ukuran / Skala Latar */}
+                  <div>
+                    <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                      <span>Ukuran / Skala Latar</span>
+                      <span className="font-ui-mono text-zinc-200">
+                        {Math.round(bgScale * 100)}%
+                      </span>
+                    </div>
                     <input
                       type="range"
-                      min={0}
-                      max={36}
-                      value={slide.bgPhotoBlur ?? 14}
-                      onChange={(e) =>
-                        onUpdateSlide({ bgPhotoBlur: Number(e.target.value) })
-                      }
-                      className="w-full accent-[#F2B705]"
-                    />
-                  </label>
-                  <label className="space-y-1 text-[11px] text-zinc-400">
-                    <span>
-                      Gelap ({Math.round((slide.bgPhotoDim ?? 0.35) * 100)}%)
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={85}
-                      value={Math.round((slide.bgPhotoDim ?? 0.35) * 100)}
+                      min={60}
+                      max={350}
+                      step={5}
+                      value={Math.round(bgScale * 100)}
                       onChange={(e) =>
                         onUpdateSlide({
-                          bgPhotoDim: Number(e.target.value) / 100,
+                          bgPhotoScale: Number(e.target.value) / 100,
                         })
                       }
                       className="w-full accent-[#F2B705]"
                     />
-                  </label>
+                  </div>
+
+                  {/* Geser Horizontal (Kiri / Kanan) */}
+                  <div>
+                    <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                      <span>Geser Horizontal (Kiri / Kanan)</span>
+                      <span className="font-ui-mono text-zinc-200">
+                        {bgOffsetX > 0 ? `+${bgOffsetX}%` : `${bgOffsetX}%`}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={1}
+                      value={bgOffsetX}
+                      onChange={(e) =>
+                        onUpdateSlide({
+                          bgPhotoOffsetX: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#F2B705]"
+                    />
+                  </div>
+
+                  {/* Geser Vertikal (Atas / Bawah) */}
+                  <div>
+                    <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                      <span>Geser Vertikal (Atas / Bawah)</span>
+                      <span className="font-ui-mono text-zinc-200">
+                        {bgOffsetY > 0 ? `+${bgOffsetY}%` : `${bgOffsetY}%`}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={1}
+                      value={bgOffsetY}
+                      onChange={(e) =>
+                        onUpdateSlide({
+                          bgPhotoOffsetY: Number(e.target.value),
+                        })
+                      }
+                      className="w-full accent-[#F2B705]"
+                    />
+                  </div>
+
+                  {/* Blur & Dim */}
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <label className="space-y-1 text-[11px] text-zinc-400">
+                      <span>Blur ({slide.bgPhotoBlur ?? 14}px)</span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={36}
+                        value={slide.bgPhotoBlur ?? 14}
+                        onChange={(e) =>
+                          onUpdateSlide({ bgPhotoBlur: Number(e.target.value) })
+                        }
+                        className="w-full accent-[#F2B705]"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-zinc-400">
+                      <span>
+                        Gelap ({Math.round((slide.bgPhotoDim ?? 0.35) * 100)}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={85}
+                        value={Math.round((slide.bgPhotoDim ?? 0.35) * 100)}
+                        onChange={(e) =>
+                          onUpdateSlide({
+                            bgPhotoDim: Number(e.target.value) / 100,
+                          })
+                        }
+                        className="w-full accent-[#F2B705]"
+                      />
+                    </label>
+                  </div>
                 </div>
               )}
             </div>
