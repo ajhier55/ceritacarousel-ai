@@ -599,6 +599,8 @@ export function requiredSlotsForLayout(layout: SlideLayoutType): number {
   switch (layout) {
     case "full-hero":
     case "editorial-frame":
+    case "editorial-narrative":
+    case "hero-peek":
     case "polaroid-classic":
     case "seamless-bridge":
       return 1;
@@ -606,6 +608,8 @@ export function requiredSlotsForLayout(layout: SlideLayoutType): number {
     case "split-2-vertical":
     case "asymmetric-2-l":
     case "quote-with-photos":
+    case "twin-split":
+    case "stacked-collage":
       return 2;
     case "triptych-3-stack":
     case "bento-3-mosaic":
@@ -851,28 +855,4 @@ export function hydrateSlidesFromAI(
       photoSlots: adaptedSlots,
     };
   });
-  export interface PeekRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  radius: number;
-  side: "left" | "right";
-  slotIndex?: number;
-}
-
-export interface ComputedSlideGeometry {
-  photoRects: Rect[];
-  peekRects?: PeekRect[];
-  textBox: {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    hasScrim: boolean;
-    verticalAnchor: "top" | "bottom" | "center";
-  };
-  bridgeLineY: number | null;
-  polaroidCard?: Rect;
-}
 }
