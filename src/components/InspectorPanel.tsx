@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import {
   CarouselSlide,
+  CustomTextLayer,
+  DesignOverlayImage,
   FONT_GROUPS,
   FontFamilyOption,
   LAYOUT_OPTIONS,
@@ -54,6 +56,47 @@ const TEXT_COLOR_PRESETS = [
   { label: "Abu Gelap", hex: "#3F3F46" },
 ];
 
+const BG_STYLE_OPTIONS: Array<{ id: SlideBgStyle; label: string; swatch: string }> = [
+  { id: "white", label: "Putih", swatch: "#FFFFFF" },
+  { id: "cream", label: "Krem", swatch: "#F6F3EC" },
+  { id: "black", label: "Hitam", swatch: "#0E0E11" },
+  { id: "dominant", label: "Warna Foto", swatch: "#6E5A4F" },
+  { id: "custom", label: "Kustom", swatch: "#F2B705" },
+];
+
+const SOCIAL_LOGO_PRESETS = [
+  {
+    id: "instagram" as const,
+    label: "IG",
+    badgeBg: "#E1306C",
+    src: "https://cdn.simpleicons.org/instagram/ffffff",
+  },
+  {
+    id: "tiktok" as const,
+    label: "TikTok",
+    badgeBg: "#111114",
+    src: "https://cdn.simpleicons.org/tiktok/ffffff",
+  },
+  {
+    id: "youtube" as const,
+    label: "YouTube",
+    badgeBg: "#FF0000",
+    src: "https://cdn.simpleicons.org/youtube/ffffff",
+  },
+  {
+    id: "facebook" as const,
+    label: "Facebook",
+    badgeBg: "#1877F2",
+    src: "https://cdn.simpleicons.org/facebook/ffffff",
+  },
+  {
+    id: "whatsapp" as const,
+    label: "WA",
+    badgeBg: "#25D366",
+    src: "https://cdn.simpleicons.org/whatsapp/ffffff",
+  },
+];
+
 const LayoutWireframe: React.FC<{
   layout: SlideLayoutType;
   active: boolean;
@@ -66,10 +109,13 @@ const LayoutWireframe: React.FC<{
       return (
         <div className="relative h-10 w-8 overflow-hidden rounded border border-white/15 bg-black/50 p-0.5">
           <div className={`h-full w-full rounded-[2px] ${boxCls}`} />
-          <div className={`absolute bottom-1.5 left-1 right-1 h-1 rounded-full ${lineCls}`} />
+          <div
+            className={`absolute bottom-1.5 left-1 right-1 h-1 rounded-full ${lineCls}`}
+          />
         </div>
       );
     case "editorial-frame":
+    case "editorial-narrative":
       return (
         <div className="flex h-10 w-8 flex-col items-center justify-between rounded border border-white/15 bg-black/50 p-1.5">
           <div className={`h-5 w-full rounded-[2px] ${boxCls}`} />
@@ -84,6 +130,7 @@ const LayoutWireframe: React.FC<{
         </div>
       );
     case "seamless-bridge":
+    case "hero-peek":
       return (
         <div className="relative flex h-10 w-8 items-center overflow-hidden rounded border border-white/15 bg-black/50 py-1 pl-1">
           <div className={`h-full w-full ${boxCls}`} />
@@ -91,6 +138,7 @@ const LayoutWireframe: React.FC<{
         </div>
       );
     case "split-2-horizontal":
+    case "stacked-collage":
       return (
         <div className="flex h-10 w-8 flex-col gap-0.5 rounded border border-white/15 bg-black/50 p-1">
           <div className={`flex-1 rounded-[1px] ${boxCls}`} />
@@ -99,6 +147,7 @@ const LayoutWireframe: React.FC<{
         </div>
       );
     case "split-2-vertical":
+    case "twin-split":
       return (
         <div className="flex h-10 w-8 flex-col gap-0.5 rounded border border-white/15 bg-black/50 p-1">
           <div className={`h-1 w-4 rounded-full ${lineCls}`} />
@@ -212,7 +261,9 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
   onOpenCropModal,
 }) => {
   const [internalTab, setInternalTab] = useState<InspectorTab>("text");
-  const [layoutFilter, setLayoutFilter] = useState<"all" | "1" | "2" | "3-4">("all");
+  const [layoutFilter, setLayoutFilter] = useState<"all" | "1" | "2" | "3-4">(
+    "all"
+  );
   const [customFontInput, setCustomFontInput] = useState("");
   const [fontCategoryIdx, setFontCategoryIdx] = useState<number>(0);
 
@@ -268,6 +319,23 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
     });
   };
 
+  const currentFrameAdj = activeSlot
+    ? slide.frameAdjustments?.[activeSlot.id] ?? {}
+    : {};
+
+  const updateFrameAdj = (patch: { scaleX?: number; scaleY?: number }) => {
+    if (!activeSlot) return;
+    onUpdateSlide({
+      frameAdjustments: {
+        ...(slide.frameAdjustments ?? {}),
+        [activeSlot.id]: {
+          ...currentFrameAdj,
+          ...patch,
+        },
+      },
+    });
+  };
+
   return (
     <aside
       aria-label="Panel Editor Slide"
@@ -278,7 +346,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <button
           type="button"
           onClick={() => setTab("text")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+          className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg py-2 text-xs font-medium transition-colors ${
             tab === "text"
               ? "bg-[#24242A] text-white"
               : "text-zinc-400 hover:text-zinc-200"
@@ -290,7 +358,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <button
           type="button"
           onClick={() => setTab("layout")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+          className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg py-2 text-xs font-medium transition-colors ${
             tab === "layout"
               ? "bg-[#24242A] text-white"
               : "text-zinc-400 hover:text-zinc-200"
@@ -302,7 +370,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
         <button
           type="button"
           onClick={() => setTab("photo")}
-          className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-colors whitespace-nowrap ${
+          className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg py-2 text-xs font-medium transition-colors ${
             tab === "photo"
               ? "bg-[#24242A] text-white"
               : "text-zinc-400 hover:text-zinc-200"
@@ -326,7 +394,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 value={slide.headline}
                 onChange={(e) => onUpdateSlide({ headline: e.target.value })}
                 placeholder="Tulis judul singkat yang memikat..."
-                className="w-full rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#F2B705] focus:outline-none"
+                className="w-full rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-[#F2B705] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -339,29 +407,126 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 value={slide.quote}
                 onChange={(e) => onUpdateSlide({ quote: e.target.value })}
                 placeholder="Ceritakan momen di balik foto ini..."
-                className="w-full resize-none rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2 text-base sm:text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-[#F2B705] focus:outline-none"
+                className="w-full resize-none rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-[#F2B705] focus:outline-none sm:text-sm"
               />
             </div>
 
-            {/* Online Google Fonts selector (28 curated + custom font loader) */}
-            <div>
+            {/* Tambah Teks Bebas */}
+            <div className="space-y-2 border-t border-white/10 pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-300">
+                  Teks Tambahan Bebas
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const newText: CustomTextLayer = {
+                      id: `txt-${Date.now()}`,
+                      text: "Teks tambahan",
+                      x: 540,
+                      y: 1160,
+                      fontSize: 34,
+                      fontFamily: slide.fontFamily,
+                      color: slide.textColor,
+                      align: "center",
+                      rotation: 0,
+                    };
+                    onUpdateSlide({
+                      customTexts: [...(slide.customTexts ?? []), newText],
+                    });
+                  }}
+                  className="rounded-md bg-[#F2B705] px-2.5 py-1 text-[11px] font-semibold text-[#0A0A0C] hover:brightness-105"
+                >
+                  + Tambah Teks
+                </button>
+              </div>
+
+              {(slide.customTexts ?? []).length === 0 ? (
+                <p className="text-[11px] text-zinc-500">
+                  Tambahkan label, watermark, atau catatan bebas lalu seret
+                  langsung di kanvas.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {(slide.customTexts ?? []).map((t) => (
+                    <div
+                      key={t.id}
+                      className="space-y-1.5 rounded-lg border border-white/10 bg-[#0B0B0D] p-2.5"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={t.text}
+                          onChange={(e) =>
+                            onUpdateSlide({
+                              customTexts: (slide.customTexts ?? []).map(
+                                (item) =>
+                                  item.id === t.id
+                                    ? { ...item, text: e.target.value }
+                                    : item
+                              ),
+                            })
+                          }
+                          className="min-w-0 flex-1 rounded border border-white/15 bg-[#141418] px-2 py-1 text-xs text-zinc-100 focus:border-[#F2B705] focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateSlide({
+                              customTexts: (slide.customTexts ?? []).filter(
+                                (item) => item.id !== t.id
+                              ),
+                            })
+                          }
+                          className="rounded px-1.5 py-1 text-[11px] text-rose-400 hover:bg-rose-500/15"
+                        >
+                          Hapus
+                        </button>
+                      </div>
+                      <label className="flex items-center justify-between gap-2 text-[11px] text-zinc-400">
+                        <span>Ukuran ({t.fontSize}px)</span>
+                        <input
+                          type="range"
+                          min={18}
+                          max={96}
+                          value={t.fontSize}
+                          onChange={(e) =>
+                            onUpdateSlide({
+                              customTexts: (slide.customTexts ?? []).map(
+                                (item) =>
+                                  item.id === t.id
+                                    ? { ...item, fontSize: Number(e.target.value) }
+                                    : item
+                              ),
+                            })
+                          }
+                          className="w-28 accent-[#F2B705]"
+                        />
+                      </label>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Online Google Fonts selector */}
+            <div className="border-t border-white/10 pt-4">
               <div className="mb-2 flex items-center justify-between">
                 <label className="text-xs font-medium text-zinc-300">
                   Google Fonts Online (28+ Pilihan)
                 </label>
-                <span className="font-ui-mono text-[11px] text-[#F2B705] truncate max-w-[130px]">
+                <span className="max-w-[130px] truncate font-ui-mono text-[11px] text-[#F2B705]">
                   {slide.fontFamily}
                 </span>
               </div>
 
-              {/* Font family category switcher */}
               <div className="studio-scroll mb-2.5 flex items-center gap-1 overflow-x-auto pb-1">
                 {FONT_GROUPS.map((group, idx) => (
                   <button
                     key={group.label}
                     type="button"
                     onClick={() => setFontCategoryIdx(idx)}
-                    className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
+                    className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors ${
                       fontCategoryIdx === idx
                         ? "bg-[#26262C] text-white"
                         : "bg-[#0B0B0D] text-zinc-400 hover:text-zinc-200"
@@ -398,7 +563,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 })}
               </div>
 
-              {/* Custom online Google Font input */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -415,11 +579,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   value={customFontInput}
                   onChange={(e) => setCustomFontInput(e.target.value)}
                   placeholder="Ketik nama Google Font lain (mis. Lora, Poppins)..."
-                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0B0B0D] px-2.5 py-1.5 text-base sm:text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-[#F2B705] focus:outline-none"
+                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-[#0B0B0D] px-2.5 py-1.5 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-[#F2B705] focus:outline-none sm:text-xs"
                 />
                 <button
                   type="submit"
-                  className="rounded-lg border border-white/15 bg-[#1C1C22] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#F2B705] hover:text-[#F2B705] whitespace-nowrap shrink-0"
+                  className="shrink-0 whitespace-nowrap rounded-lg border border-white/15 bg-[#1C1C22] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:border-[#F2B705] hover:text-[#F2B705]"
                 >
                   Muat
                 </button>
@@ -472,7 +636,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 <label className="mb-1.5 block text-xs font-medium text-zinc-300">
                   Perataan Teks
                 </label>
-                <div className="grid grid-cols-3 gap-1 rounded-lg bg-[#0B0B0D] p-1 border border-white/10">
+                <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-[#0B0B0D] p-1">
                   {(
                     [
                       { id: "left", icon: AlignLeft, label: "Kiri" },
@@ -558,7 +722,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </button>
               </div>
 
-              {/* Rotation / Tilt */}
               <div className="space-y-2 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-medium text-zinc-200">
@@ -602,7 +765,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </div>
               </div>
 
-              {/* Free Text Position X / Y */}
               <div className="space-y-3 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-200">
@@ -625,7 +787,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     <span className="font-ui-mono text-zinc-200">
                       {(slide.textOffsetX ?? 0) > 0
                         ? `+${slide.textOffsetX}`
-                        : (slide.textOffsetX ?? 0)}
+                        : slide.textOffsetX ?? 0}
                       px
                     </span>
                   </div>
@@ -648,7 +810,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     <span className="font-ui-mono text-zinc-200">
                       {(slide.textOffsetY ?? 0) > 0
                         ? `+${slide.textOffsetY}`
-                        : (slide.textOffsetY ?? 0)}
+                        : slide.textOffsetY ?? 0}
                       px
                     </span>
                   </div>
@@ -733,11 +895,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                   </div>
                 </div>
               </div>
-
-              <p className="text-[11px] text-zinc-500">
-                Seret teks langsung di kanvas untuk memindahkan posisinya, atau
-                tarik pegangan putar kuning di atas teks untuk memiringkan.
-              </p>
             </div>
           </>
         )}
@@ -747,7 +904,7 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label className="text-xs font-medium text-zinc-300">
-                  Template Kolase (14 Gaya)
+                  Template Kolase (18 Gaya)
                 </label>
                 <button
                   type="button"
@@ -759,7 +916,6 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 </button>
               </div>
 
-              {/* Filter by photo slot count */}
               <div className="mb-2.5 grid grid-cols-4 gap-1 rounded-lg border border-white/10 bg-[#0B0B0D] p-1">
                 {(
                   [
@@ -800,18 +956,16 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                           : "border-white/10 bg-[#0B0B0D] hover:border-white/25"
                       }`}
                     >
-                      <div className="shrink-0 pt-0.5">
-                        <LayoutWireframe layout={opt.id} active={active} />
-                      </div>
-                      <div className="min-w-0">
+                      <LayoutWireframe layout={opt.id} active={active} />
+                      <div className="min-w-0 flex-1">
                         <div
-                          className={`truncate text-[11px] font-semibold ${
-                            active ? "text-[#F2B705]" : "text-zinc-100"
+                          className={`truncate text-xs font-medium ${
+                            active ? "text-[#F2B705]" : "text-zinc-200"
                           }`}
                         >
                           {opt.label}
                         </div>
-                        <div className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-zinc-400">
+                        <div className="line-clamp-2 text-[10px] leading-snug text-zinc-500">
                           {opt.description}
                         </div>
                       </div>
@@ -821,82 +975,242 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
               </div>
             </div>
 
-            {/* Background / Gutter Color */}
-            <div className="border-t border-white/10 pt-4">
-              <label className="mb-2 block text-xs font-medium text-zinc-300">
-                Warna Latar & Gutter
+            {/* Ganti Warna Latar Slide */}
+            <div className="space-y-2.5 border-t border-white/10 pt-4">
+              <label className="block text-xs font-medium text-zinc-300">
+                Warna Latar Belakang
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                {(
-                  [
-                    { id: "white", label: "Putih Bersih", swatch: "#FAF9F6" },
-                    { id: "black", label: "Hitam Pekat", swatch: "#0E0E11" },
-                    { id: "cream", label: "Krem Hangat", swatch: "#F3ECE0" },
-                    {
-                      id: "dominant",
-                      label: "Warna Dominan Foto",
-                      swatch:
-                        (activeSlot &&
-                          photosMap.get(activeSlot.photoId)?.dominantColor) ||
-                        "#27272A",
-                    },
-                  ] as const
-                ).map((bg) => (
-                  <button
-                    key={bg.id}
-                    type="button"
-                    onClick={() => handleBgChange(bg.id)}
-                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-xs font-medium transition-colors ${
-                      slide.bgStyle === bg.id
-                        ? "border-[#F2B705] bg-[#F2B705]/10 text-white"
-                        : "border-white/10 bg-[#0B0B0D] text-zinc-300 hover:border-white/25"
-                    }`}
-                  >
-                    <span
-                      className="h-4 w-4 shrink-0 rounded border border-white/20"
-                      style={{ backgroundColor: bg.swatch }}
+              <div className="grid grid-cols-5 gap-1.5">
+                {BG_STYLE_OPTIONS.map((b) => {
+                  const active = slide.bgStyle === b.id;
+                  return (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => handleBgChange(b.id)}
+                      className={`flex flex-col items-center gap-1 rounded-lg border p-1.5 text-[10px] font-medium transition-colors ${
+                        active
+                          ? "border-[#F2B705] bg-[#F2B705]/10 text-[#F2B705]"
+                          : "border-white/10 bg-[#0B0B0D] text-zinc-300 hover:border-white/25"
+                      }`}
+                    >
+                      <span
+                        style={{ backgroundColor: b.swatch }}
+                        className="h-4 w-4 rounded-full border border-white/25"
+                      />
+                      {b.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {slide.bgStyle === "custom" && (
+                <label className="flex items-center justify-between rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2 text-xs text-zinc-300">
+                  <span>Pilih Warna Kustom</span>
+                  <span className="flex items-center gap-2">
+                    <span className="font-ui-mono text-[11px] text-zinc-400">
+                      {slide.customBgColor.toUpperCase()}
+                    </span>
+                    <input
+                      type="color"
+                      value={slide.customBgColor}
+                      onChange={(e) => handleBgChange("custom", e.target.value)}
+                      className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0"
                     />
-                    <span className="truncate">{bg.label}</span>
+                  </span>
+                </label>
+              )}
+            </div>
+
+            {/* Ganti Background Foto + Blur + Dim */}
+            <div className="space-y-2 border-t border-white/10 pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-300">
+                  Latar Belakang Foto
+                </span>
+                {slide.bgPhotoId && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSlide({ bgPhotoId: null })}
+                    className="text-[11px] text-rose-400 hover:underline"
+                  >
+                    Hapus Latar
+                  </button>
+                )}
+              </div>
+              <select
+                value={slide.bgPhotoId ?? ""}
+                onChange={(e) =>
+                  onUpdateSlide({ bgPhotoId: e.target.value || null })
+                }
+                className="w-full rounded-lg border border-white/15 bg-[#0B0B0D] px-2.5 py-2 text-xs text-zinc-100 focus:border-[#F2B705] focus:outline-none"
+              >
+                <option value="">Warna Latar Standar</option>
+                {photos.map((p, idx) => (
+                  <option key={p.id} value={p.id}>
+                    Foto #{idx + 1} — {p.fileName}
+                  </option>
+                ))}
+              </select>
+
+              {slide.bgPhotoId && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <label className="space-y-1 text-[11px] text-zinc-400">
+                    <span>Blur ({slide.bgPhotoBlur ?? 14}px)</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={36}
+                      value={slide.bgPhotoBlur ?? 14}
+                      onChange={(e) =>
+                        onUpdateSlide({ bgPhotoBlur: Number(e.target.value) })
+                      }
+                      className="w-full accent-[#F2B705]"
+                    />
+                  </label>
+                  <label className="space-y-1 text-[11px] text-zinc-400">
+                    <span>
+                      Gelap ({Math.round((slide.bgPhotoDim ?? 0.35) * 100)}%)
+                    </span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={85}
+                      value={Math.round((slide.bgPhotoDim ?? 0.35) * 100)}
+                      onChange={(e) =>
+                        onUpdateSlide({
+                          bgPhotoDim: Number(e.target.value) / 100,
+                        })
+                      }
+                      className="w-full accent-[#F2B705]"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* Tambah Ikon / Logo Sosial Media atau Gambar */}
+            <div className="space-y-2 border-t border-white/10 pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-zinc-300">
+                  Ikon Sosmed & Gambar
+                </span>
+                <label className="cursor-pointer rounded border border-white/15 bg-white/10 px-2 py-0.5 text-[11px] text-zinc-200 hover:bg-white/20">
+                  + Upload Gambar
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const url = URL.createObjectURL(file);
+                      const item: DesignOverlayImage = {
+                        id: `img-${Date.now()}`,
+                        kind: "custom",
+                        label: file.name,
+                        src: url,
+                        x: 540,
+                        y: 675,
+                        size: 160,
+                        rotation: 0,
+                        opacity: 1,
+                      };
+                      onUpdateSlide({
+                        overlayImages: [...(slide.overlayImages ?? []), item],
+                      });
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {SOCIAL_LOGO_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      const item: DesignOverlayImage = {
+                        id: `logo-${preset.id}-${Date.now()}`,
+                        kind: preset.id,
+                        label: preset.label,
+                        src: preset.src,
+                        x: 140,
+                        y: 1220,
+                        size: 76,
+                        rotation: 0,
+                        opacity: 1,
+                        badgeBg: preset.badgeBg,
+                      };
+                      onUpdateSlide({
+                        overlayImages: [...(slide.overlayImages ?? []), item],
+                      });
+                    }}
+                    className="rounded border border-white/15 bg-[#0B0B0D] px-2 py-1 text-[11px] text-zinc-200 hover:border-[#F2B705]"
+                  >
+                    + {preset.label}
                   </button>
                 ))}
               </div>
 
-              <div className="mt-2 flex items-center justify-between rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2">
-                <span className="text-xs text-zinc-400">Warna Kustom</span>
-                <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-200">
-                  <input
-                    type="color"
-                    value={
-                      slide.bgStyle === "custom"
-                        ? slide.customBgColor
-                        : resolveSlideBgColor(slide, photosMap)
-                    }
-                    onChange={(e) => handleBgChange("custom", e.target.value)}
-                    className="h-5 w-5 cursor-pointer border-0 bg-transparent p-0"
-                  />
-                  <span className="font-ui-mono">
-                    {(slide.bgStyle === "custom"
-                      ? slide.customBgColor
-                      : resolveSlideBgColor(slide, photosMap)
-                    ).toUpperCase()}
+              {(slide.overlayImages ?? []).map((o) => (
+                <div
+                  key={o.id}
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0B0B0D] px-2.5 py-1.5"
+                >
+                  <span className="truncate text-[11px] text-zinc-200">
+                    {o.label}
                   </span>
-                </label>
-              </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="range"
+                      min={40}
+                      max={420}
+                      value={o.size}
+                      onChange={(e) =>
+                        onUpdateSlide({
+                          overlayImages: (slide.overlayImages ?? []).map(
+                            (item) =>
+                              item.id === o.id
+                                ? { ...item, size: Number(e.target.value) }
+                                : item
+                          ),
+                        })
+                      }
+                      className="w-20 accent-[#F2B705]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateSlide({
+                          overlayImages: (slide.overlayImages ?? []).filter(
+                            (item) => item.id !== o.id
+                          ),
+                        })
+                      }
+                      className="text-[11px] text-rose-400 hover:underline"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
 
-            {/* Gutter & Seamless Overlay */}
-            <div className="space-y-4 border-t border-white/10 pt-4">
+            {/* Gutter & Seamless Line */}
+            <div className="space-y-3 border-t border-white/10 pt-4">
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs">
-                  <span className="text-zinc-300">Jarak Margin / Gutter</span>
-                  <span className="font-ui-mono text-zinc-400">
+                  <span className="text-zinc-400">Jarak Bingkai (Gutter)</span>
+                  <span className="font-ui-mono text-zinc-200">
                     {slide.gutterSize}px
                   </span>
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={56}
+                  max={64}
                   value={slide.gutterSize}
                   onChange={(e) =>
                     onUpdateSlide({ gutterSize: Number(e.target.value) })
@@ -905,15 +1219,10 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                 />
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
-                <div>
-                  <div className="text-xs font-medium text-zinc-100">
-                    Seamless Line / Overlay
-                  </div>
-                  <div className="text-[11px] text-zinc-400">
-                    Garis aksen tipis yang menyambungkan alur antar-slide
-                  </div>
-                </div>
+              <label className="flex cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-[#0B0B0D] px-3 py-2 text-xs">
+                <span className="text-zinc-200">
+                  Garis Aksen Seamless Antar-Slide
+                </span>
                 <input
                   type="checkbox"
                   checked={slide.seamlessOverlay}
@@ -927,136 +1236,158 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
           </>
         )}
 
-        {tab === "photo" && activeSlot && (
+        {tab === "photo" && (
           <>
-            {/* Slot selector when slide has multiple photos */}
             {slide.photoSlots.length > 1 && (
               <div>
                 <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                  Pilih Slot Foto pada Slide
+                  Pilih Slot Foto pada Slide Ini
                 </label>
-                <div className="flex gap-1.5">
-                  {slide.photoSlots.map((slot, sIdx) => (
-                    <button
-                      key={slot.id}
-                      type="button"
-                      onClick={() => onSelectSlot(slot.id)}
-                      className={`flex-1 rounded-lg border py-1.5 text-xs font-medium transition-colors ${
-                        slot.id === activeSlot.id
-                          ? "border-[#F2B705] bg-[#F2B705]/10 text-[#F2B705]"
-                          : "border-white/10 bg-[#0B0B0D] text-zinc-400 hover:text-zinc-200"
-                      }`}
-                    >
-                      Foto {sIdx + 1}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-1.5">
+                  {slide.photoSlots.map((slot, idx) => {
+                    const p = photosMap.get(slot.photoId);
+                    const selected = activeSlot?.id === slot.id;
+                    return (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        onClick={() => onSelectSlot(slot.id)}
+                        className={`flex items-center gap-2 rounded-lg border p-1.5 text-left text-xs ${
+                          selected
+                            ? "border-[#F2B705] bg-[#F2B705]/10 text-[#F2B705]"
+                            : "border-white/10 bg-[#0B0B0D] text-zinc-300"
+                        }`}
+                      >
+                        {p && (
+                          <img
+                            src={p.url}
+                            alt={p.fileName}
+                            referrerPolicy="no-referrer"
+                            className="h-8 w-8 rounded object-cover"
+                          />
+                        )}
+                        <span className="truncate">Slot {idx + 1}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
 
-            {/* Swap Photo in Slot */}
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Ganti Foto di Slot Ini
-              </label>
-              <div className="grid grid-cols-5 gap-1.5">
-                {photos.map((p, idx) => {
-                  const isSelected = activeSlot.photoId === p.id;
-                  return (
+            {activeSlot ? (
+              <div className="space-y-4">
+                {/* Atur Ukuran Bingkai Kolase */}
+                <div className="space-y-2 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-zinc-200">
+                      Ukuran Bingkai Kolase
+                    </span>
                     <button
-                      key={p.id}
                       type="button"
-                      onClick={() =>
-                        onUpdateSlot(activeSlot.id, {
-                          photoId: p.id,
-                          panX: 0,
-                          panY: 0,
-                          zoom: 1,
-                          customCrop: undefined,
-                        })
-                      }
-                      title={`Foto #${idx + 1} (${p.orientation})`}
-                      className={`relative aspect-square overflow-hidden rounded-md border transition-all ${
-                        isSelected
-                          ? "border-[#F2B705] ring-2 ring-[#F2B705]/40"
-                          : "border-white/10 opacity-75 hover:opacity-100"
-                      }`}
+                      onClick={() => {
+                        const next = { ...(slide.frameAdjustments ?? {}) };
+                        delete next[activeSlot.id];
+                        onUpdateSlide({ frameAdjustments: next });
+                      }}
+                      className="text-[11px] font-medium text-[#F2B705] hover:underline"
                     >
-                      <img
-                        src={p.url}
-                        alt={p.fileName}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
+                      Reset
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="space-y-1 text-[11px] text-zinc-400">
+                      <span>
+                        Lebar ({Math.round((currentFrameAdj.scaleX ?? 1) * 100)}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={65}
+                        max={135}
+                        value={Math.round((currentFrameAdj.scaleX ?? 1) * 100)}
+                        onChange={(e) =>
+                          updateFrameAdj({
+                            scaleX: Number(e.target.value) / 100,
+                          })
+                        }
+                        className="w-full accent-[#F2B705]"
+                      />
+                    </label>
+                    <label className="space-y-1 text-[11px] text-zinc-400">
+                      <span>
+                        Tinggi ({Math.round((currentFrameAdj.scaleY ?? 1) * 100)}%)
+                      </span>
+                      <input
+                        type="range"
+                        min={65}
+                        max={135}
+                        value={Math.round((currentFrameAdj.scaleY ?? 1) * 100)}
+                        onChange={(e) =>
+                          updateFrameAdj({
+                            scaleY: Number(e.target.value) / 100,
+                          })
+                        }
+                        className="w-full accent-[#F2B705]"
+                      />
+                    </label>
+                  </div>
+                </div>
 
-            {/* Visual Crop Studio Trigger */}
-            {onOpenCropModal && (
-              <div className="border-t border-white/10 pt-4">
-                <button
-                  type="button"
-                  onClick={() => onOpenCropModal(activeSlot.id)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#F2B705]/50 bg-[#F2B705]/15 px-3 py-2.5 text-xs font-semibold text-[#F2B705] transition-colors hover:bg-[#F2B705] hover:text-[#0A0A0C]"
-                >
-                  <Crop className="h-3.5 w-3.5" />
-                  Atur Crop Visual (Bebas Pilih Area)
-                </button>
-                <p className="mt-1.5 text-[11px] text-zinc-400">
-                  {activeSlot.customCrop
-                    ? "Crop visual kustom sedang aktif pada foto ini."
-                    : "Buka jendela crop untuk memilih area wajah/subjek secara presisi."}
-                </p>
-              </div>
-            )}
+                {/* Fit mode */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Mode Penyesuaian Bingkai
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5 rounded-lg border border-white/10 bg-[#0B0B0D] p-1">
+                    {(
+                      [
+                        { id: "cover", label: "Penuhi Bingkai" },
+                        { id: "contain", label: "Utuh (Tanpa Potong)" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() =>
+                          onUpdateSlot(activeSlot.id, {
+                            fit: m.id,
+                            customCrop: undefined,
+                            panX: 0,
+                            panY: 0,
+                          })
+                        }
+                        className={`rounded-md py-1.5 text-xs font-medium ${
+                          activeSlot.fit === m.id
+                            ? "bg-[#24242A] text-white"
+                            : "text-zinc-400 hover:text-zinc-200"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-            {/* Object-fit toggle */}
-            <div className="border-t border-white/10 pt-4">
-              <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                Mode Pembingkaian (Object-Fit)
-              </label>
-              <div className="grid grid-cols-2 gap-1 rounded-lg border border-white/10 bg-[#0B0B0D] p-1">
-                <button
-                  type="button"
-                  onClick={() => onUpdateSlot(activeSlot.id, { fit: "cover" })}
-                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
-                    activeSlot.fit === "cover"
-                      ? "bg-[#24242A] text-white"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  Penuh (Cover)
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateSlot(activeSlot.id, {
-                      fit: "contain",
-                      customCrop: undefined,
-                    })
-                  }
-                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
-                    activeSlot.fit === "contain"
-                      ? "bg-[#24242A] text-white"
-                      : "text-zinc-400 hover:text-zinc-200"
-                  }`}
-                >
-                  Utuh (Contain)
-                </button>
-              </div>
-            </div>
+                {/* Manual crop modal trigger */}
+                {onOpenCropModal && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCropModal(activeSlot.id)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#F2B705]/40 bg-[#F2B705]/10 px-3 py-2 text-xs font-semibold text-[#F2B705] transition-colors hover:bg-[#F2B705]/20"
+                  >
+                    <Crop className="h-3.5 w-3.5" />
+                    Crop Foto Manual (Bingkai & Rasio)
+                  </button>
+                )}
 
-            {/* Zoom & Free Position (Pan) */}
-            <div className="space-y-4 border-t border-white/10 pt-4">
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs">
-                  <span className="font-medium text-zinc-300">
-                    Perbesaran (Zoom)
-                  </span>
-                  <div className="flex items-center gap-1.5">
+                {/* Zoom control */}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="text-zinc-300">Perbesaran (Zoom)</span>
+                    <span className="font-ui-mono text-[#F2B705]">
+                      {Math.round(activeSlot.zoom * 100)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -1065,17 +1396,25 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                             0.5,
                             Math.round((activeSlot.zoom - 0.1) * 100) / 100
                           ),
-                          customCrop: undefined,
                         })
                       }
-                      aria-label="Perkecil zoom"
-                      className="flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#0B0B0D] text-zinc-300 hover:border-white/25"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#0B0B0D] text-zinc-200 hover:border-white/25"
                     >
-                      <Minus className="h-3 w-3" />
+                      <Minus className="h-3.5 w-3.5" />
                     </button>
-                    <span className="font-ui-mono min-w-[44px] text-center text-[#F2B705]">
-                      {activeSlot.zoom.toFixed(2)}x
-                    </span>
+                    <input
+                      type="range"
+                      min={0.5}
+                      max={3}
+                      step={0.05}
+                      value={activeSlot.zoom}
+                      onChange={(e) =>
+                        onUpdateSlot(activeSlot.id, {
+                          zoom: Number(e.target.value),
+                        })
+                      }
+                      className="flex-1 accent-[#F2B705]"
+                    />
                     <button
                       type="button"
                       onClick={() =>
@@ -1084,216 +1423,44 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                             3,
                             Math.round((activeSlot.zoom + 0.1) * 100) / 100
                           ),
-                          customCrop: undefined,
                         })
                       }
-                      aria-label="Perbesar zoom"
-                      className="flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-[#0B0B0D] text-zinc-300 hover:border-white/25"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#0B0B0D] text-zinc-200 hover:border-white/25"
                     >
-                      <Plus className="h-3 w-3" />
+                      <Plus className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
-                <input
-                  type="range"
-                  min={0.5}
-                  max={3}
-                  step={0.02}
-                  value={activeSlot.zoom}
-                  onChange={(e) =>
-                    onUpdateSlot(activeSlot.id, {
-                      zoom: Number(e.target.value),
-                      customCrop: undefined,
-                    })
-                  }
-                  className="w-full accent-[#F2B705]"
-                />
-              </div>
 
-              {/* Free Pan X / Y + D-pad precision */}
-              <div className="space-y-3 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-200">
-                    Geser Posisi Bebas (Pan)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onUpdateSlot(activeSlot.id, {
-                        panX: 0,
-                        panY: 0,
-                        customCrop: undefined,
-                      })
-                    }
-                    className="text-[11px] font-medium text-[#F2B705] hover:underline"
-                  >
-                    Tengahkan (0,0)
-                  </button>
-                </div>
-
+                {/* Focus / Pan */}
                 <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <span className="text-zinc-400">Geser Kiri / Kanan</span>
-                    <span className="font-ui-mono text-zinc-200">
-                      {activeSlot.panX > 0 ? `+${activeSlot.panX}` : activeSlot.panX}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-100}
-                    max={100}
-                    step={0.5}
-                    value={activeSlot.panX}
-                    onChange={(e) =>
-                      onUpdateSlot(activeSlot.id, {
-                        panX: Number(e.target.value),
-                        customCrop: undefined,
-                      })
-                    }
-                    className="w-full accent-[#F2B705]"
-                  />
-                </div>
-
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px]">
-                    <span className="text-zinc-400">Geser Atas / Bawah</span>
-                    <span className="font-ui-mono text-zinc-200">
-                      {activeSlot.panY > 0 ? `+${activeSlot.panY}` : activeSlot.panY}%
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-100}
-                    max={100}
-                    step={0.5}
-                    value={activeSlot.panY}
-                    onChange={(e) =>
-                      onUpdateSlot(activeSlot.id, {
-                        panY: Number(e.target.value),
-                        customCrop: undefined,
-                      })
-                    }
-                    className="w-full accent-[#F2B705]"
-                  />
-                </div>
-
-                {/* Precision D-pad */}
-                <div className="flex items-center justify-between pt-1">
-                  <span className="text-[11px] text-zinc-500">
-                    Geser halus (panah keyboard)
-                  </span>
-                  <div className="flex items-center gap-1">
+                  <div className="mb-1.5 flex items-center justify-between text-xs">
+                    <span className="text-zinc-300">Fokus Wajah / Subjek</span>
                     <button
                       type="button"
-                      title="Geser kiri 2%"
                       onClick={() =>
                         onUpdateSlot(activeSlot.id, {
-                          panX: Math.max(-100, Math.round((activeSlot.panX - 2) * 10) / 10),
+                          focusX: 50,
+                          focusY: 50,
+                          panX: 0,
+                          panY: 0,
+                          zoom: 1,
                           customCrop: undefined,
                         })
                       }
-                      className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-[#16161A] text-zinc-300 hover:border-white/30"
+                      className="inline-flex items-center gap-1 text-[11px] text-[#F2B705] hover:underline"
                     >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Geser atas 2%"
-                      onClick={() =>
-                        onUpdateSlot(activeSlot.id, {
-                          panY: Math.max(-100, Math.round((activeSlot.panY - 2) * 10) / 10),
-                          customCrop: undefined,
-                        })
-                      }
-                      className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-[#16161A] text-zinc-300 hover:border-white/30"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Geser bawah 2%"
-                      onClick={() =>
-                        onUpdateSlot(activeSlot.id, {
-                          panY: Math.min(100, Math.round((activeSlot.panY + 2) * 10) / 10),
-                          customCrop: undefined,
-                        })
-                      }
-                      className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-[#16161A] text-zinc-300 hover:border-white/30"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      title="Geser kanan 2%"
-                      onClick={() =>
-                        onUpdateSlot(activeSlot.id, {
-                          panX: Math.min(100, Math.round((activeSlot.panX + 2) * 10) / 10),
-                          customCrop: undefined,
-                        })
-                      }
-                      className="flex h-7 w-7 items-center justify-center rounded border border-white/10 bg-[#16161A] text-zinc-300 hover:border-white/30"
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
+                      <RotateCcw className="h-3 w-3" />
+                      Reset Posisi
                     </button>
                   </div>
-                </div>
-              </div>
-
-              {/* Crop Focal Anchor (object-position) + 9-point presets */}
-              <div className="space-y-3 border-t border-white/10 pt-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-zinc-300">
-                    Titik Fokus Crop (Anti-Crop)
-                  </span>
-                  <span className="font-ui-mono text-[11px] text-zinc-400">
-                    {activeSlot.focusX}% · {activeSlot.focusY}%
-                  </span>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  {/* 3x3 Anchor Matrix */}
-                  <div className="grid shrink-0 grid-cols-3 gap-1 rounded-lg border border-white/10 bg-[#0B0B0D] p-1.5">
-                    {[
-                      [0, 0],
-                      [50, 0],
-                      [100, 0],
-                      [0, 50],
-                      [50, 50],
-                      [100, 50],
-                      [0, 100],
-                      [50, 100],
-                      [100, 100],
-                    ].map(([fx, fy]) => {
-                      const isMatch =
-                        Math.abs(activeSlot.focusX - fx) <= 10 &&
-                        Math.abs(activeSlot.focusY - fy) <= 10;
-                      return (
-                        <button
-                          key={`${fx}-${fy}`}
-                          type="button"
-                          title={`Fokus ${fx}% ${fy}%`}
-                          onClick={() =>
-                            onUpdateSlot(activeSlot.id, {
-                              focusX: fx,
-                              focusY: fy,
-                              customCrop: undefined,
-                            })
-                          }
-                          className={`h-4 w-4 rounded-sm transition-colors ${
-                            isMatch
-                              ? "bg-[#F2B705]"
-                              : "bg-white/15 hover:bg-white/35"
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-
-                  <div className="flex-1 space-y-2">
+                  <div className="space-y-2 rounded-lg border border-white/10 bg-[#0B0B0D] p-3">
                     <div>
-                      <div className="mb-0.5 flex justify-between text-[11px] text-zinc-400">
-                        <span>Fokus X</span>
-                        <span className="font-ui-mono">{activeSlot.focusX}%</span>
+                      <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                        <span>Horizontal (X)</span>
+                        <span className="font-ui-mono">
+                          {activeSlot.focusX}%
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1310,9 +1477,11 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                       />
                     </div>
                     <div>
-                      <div className="mb-0.5 flex justify-between text-[11px] text-zinc-400">
-                        <span>Fokus Y</span>
-                        <span className="font-ui-mono">{activeSlot.focusY}%</span>
+                      <div className="mb-1 flex justify-between text-[11px] text-zinc-400">
+                        <span>Vertikal (Y)</span>
+                        <span className="font-ui-mono">
+                          {activeSlot.focusY}%
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1330,48 +1499,56 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateSlot(activeSlot.id, {
-                      focusX: 50,
-                      focusY: 22,
-                      panX: 0,
-                      panY: 0,
-                      customCrop: undefined,
-                    })
-                  }
-                  className="rounded border border-white/10 bg-[#0B0B0D] px-2.5 py-1.5 text-[11px] text-zinc-300 hover:border-white/25"
-                >
-                  Fokus Wajah (Atas)
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onUpdateSlot(activeSlot.id, {
-                      fit: "cover",
-                      focusX: 50,
-                      focusY: 50,
-                      panX: 0,
-                      panY: 0,
-                      zoom: 1,
-                      customCrop: undefined,
-                    })
-                  }
-                  className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#0B0B0D] px-2.5 py-1.5 text-[11px] text-zinc-300 hover:border-white/25"
-                >
-                  <RotateCcw className="h-3 w-3" />
-                  Reset Semua
-                </button>
+                {/* Ganti Foto pada Slot Ini */}
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                    Ganti Foto pada Slot Ini
+                  </label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {photos.map((p, idx) => {
+                      const isCurrent = activeSlot.photoId === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() =>
+                            onUpdateSlot(activeSlot.id, {
+                              photoId: p.id,
+                              panX: 0,
+                              panY: 0,
+                              zoom: 1,
+                              customCrop: undefined,
+                              focusY: p.orientation === "Portrait" ? 28 : 50,
+                            })
+                          }
+                          title={p.fileName}
+                          className={`group relative aspect-square overflow-hidden rounded-md border ${
+                            isCurrent
+                              ? "border-[#F2B705] ring-2 ring-[#F2B705]/40"
+                              : "border-white/10 hover:border-white/30"
+                          }`}
+                        >
+                          <img
+                            src={p.url}
+                            alt={p.fileName}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="font-ui-mono absolute bottom-0.5 right-0.5 rounded bg-black/75 px-1 text-[9px] text-zinc-200">
+                            {idx + 1}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-              <p className="text-[11px] text-zinc-500">
-                Seret foto langsung di kanvas, klik Atur Crop Visual, atau
-                gunakan panah keyboard sebelum mengekspor.
+            ) : (
+              <p className="text-xs text-zinc-500">
+                Slide ini belum memiliki slot foto.
               </p>
-            </div>
+            )}
           </>
         )}
       </div>
