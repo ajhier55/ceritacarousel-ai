@@ -855,4 +855,37 @@ export function hydrateSlidesFromAI(
       photoSlots: adaptedSlots,
     };
   });
+  import type { CarouselSlide, SlotFrameAdjustment } from "../types/carousel";
+
+export function getAdjustedPhotoRects(
+  slide: CarouselSlide,
+  baseRects: Rect[]
+): Rect[] {
+  const adjustments = slide.frameAdjustments ?? {};
+  return baseRects.map((rect, idx) => {
+    const slotId = slide.photoSlots[idx]?.id;
+    const adj: SlotFrameAdjustment | undefined = slotId
+      ? adjustments[slotId]
+      : undefined;
+    if (!adj) return rect;
+
+    const scaleX = Math.max(0.5, Math.min(1.6, adj.scaleX ?? 1));
+    const scaleY = Math.max(0.5, Math.min(1.6, adj.scaleY ?? 1));
+    const offsetX = adj.offsetX ?? 0;
+    const offsetY = adj.offsetY ?? 0;
+
+    const centerX = rect.x + rect.w / 2;
+    const centerY = rect.y + rect.h / 2;
+    const newW = Math.round(rect.w * scaleX);
+    const newH = Math.round(rect.h * scaleY);
+
+    return {
+      x: Math.round(centerX - newW / 2 + offsetX),
+      y: Math.round(centerY - newH / 2 + offsetY),
+      w: newW,
+      h: newH,
+      radius: typeof adj.radius === "number" ? adj.radius : rect.radius,
+    };
+  });
+}
 }

@@ -373,7 +373,45 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
             backgroundColor: bgColor,
           }}
           className="relative overflow-hidden select-none"
-        >
+        >{/* 1. Background Foto + Blur + Dim Overlay */}
+          {slide.bgPhotoId && (() => {
+            const bgPhoto = photosMap.get(slide.bgPhotoId);
+            if (!bgPhoto) return null;
+            const blurPx = slide.bgPhotoBlur ?? 14;
+            const dimOpacity = slide.bgPhotoDim ?? 0.35;
+            return (
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  overflow: "hidden",
+                  pointerEvents: "none",
+                  zIndex: 1,
+                }}
+              >
+                <img
+                  src={bgPhoto.url}
+                  alt={bgPhoto.fileName}
+                  draggable={false}
+                  referrerPolicy="no-referrer"
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    transform: `scale(${1 + blurPx * 0.012})`,
+                    filter: `blur(${blurPx}px)`,
+                  }}
+                />
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: 0,
+                    backgroundColor: `rgba(10, 10, 12, ${dimOpacity})`,
+                  }}
+                />
+              </div>
+            );
+          })()}
           {/* Polaroid card mat surface */}
           {geometry.polaroidCard && (
             <div
@@ -448,7 +486,7 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
                 </div>
               );
             })}
-          {geometry.photoRects.map((rect, slotIdx) => {
+          {const photoRects = getAdjustedPhotoRects(slide, geometry.photoRects);.map((rect, slotIdx) => {
             const slot = slide.photoSlots[slotIdx];
             const photo = slot ? photosMap.get(slot.photoId) : undefined;
             const isSlotSelected = isActive && slot && activeSlotId === slot.id;
@@ -589,6 +627,150 @@ export const SlideFrame: React.FC<SlideFrameProps> = ({
           )}
 
           {/* Typography Block */}
+          {/* 2. Teks Tambahan Bebas (Custom Text Layers) */}
+          {(slide.customTexts ?? []).map((item: CustomTextLayer) => (
+            <div
+              key={item.id}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onSelectSlide();
+                if (!onUpdateSlide) return;
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const origX = item.x;
+                const origY = item.y;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {}
+
+                const el = e.currentTarget;
+                const onMove = (ev: PointerEvent) => {
+                  const nextX = Math.max(
+                    40,
+                    Math.min(
+                      SLIDE_WIDTH - 40,
+                      Math.round(origX + (ev.clientX - startX) / scaleFactor)
+                    )
+                  );
+                  const nextY = Math.max(
+                    40,
+                    Math.min(
+                      SLIDE_HEIGHT - 40,
+                      Math.round(origY + (ev.clientY - startY) / scaleFactor)
+                    )
+                  );
+                  const updated = (slide.customTexts ?? []).map((t) =>
+                    t.id === item.id ? { ...t, x: nextX, y: nextY } : t
+                  );
+                  onUpdateSlide({ customTexts: updated });
+                };
+                const onUp = () => {
+                  window.removeEventListener("pointermove", onMove);
+                  window.removeEventListener("pointerup", onUp);
+                  try {
+                    el.releasePointerCapture(e.pointerId);
+                  } catch {}
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+              }}
+              style={{
+                position: "absolute",
+                left: `${item.x}px`,
+                top: `${item.y}px`,
+                transform: `translate(-50%, -50%) rotate(${item.rotation ?? 0}deg)`,
+                fontFamily: `"${item.fontFamily}", sans-serif`,
+                fontSize: `${item.fontSize}px`,
+                color: item.color,
+                textAlign: item.align ?? "center",
+                whiteSpace: "pre-wrap",
+                cursor: "grab",
+                zIndex: 35,
+                userSelect: "none",
+              }}
+              className="touch-none rounded px-3 py-1 hover:outline hover:outline-2 hover:outline-dashed hover:outline-[#F2B705]"
+            >
+              {item.text}
+            </div>
+          ))}
+
+          {/* 3. Gambar / Logo Sosial Media / Stiker */}
+          {(slide.overlayImages ?? []).map((imgItem: DesignOverlayImage) => (
+            <div
+              key={imgItem.id}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onSelectSlide();
+                if (!onUpdateSlide) return;
+                const startX = e.clientX;
+                const startY = e.clientY;
+                const origX = imgItem.x;
+                const origY = imgItem.y;
+                try {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                } catch {}
+
+                const el = e.currentTarget;
+                const onMove = (ev: PointerEvent) => {
+                  const nextX = Math.max(
+                    24,
+                    Math.min(
+                      SLIDE_WIDTH - 24,
+                      Math.round(origX + (ev.clientX - startX) / scaleFactor)
+                    )
+                  );
+                  const nextY = Math.max(
+                    24,
+                    Math.min(
+                      SLIDE_HEIGHT - 24,
+                      Math.round(origY + (ev.clientY - startY) / scaleFactor)
+                    )
+                  );
+                  const updated = (slide.overlayImages ?? []).map((o) =>
+                    o.id === imgItem.id ? { ...o, x: nextX, y: nextY } : o
+                  );
+                  onUpdateSlide({ overlayImages: updated });
+                };
+                const onUp = () => {
+                  window.removeEventListener("pointermove", onMove);
+                  window.removeEventListener("pointerup", onUp);
+                  try {
+                    el.releasePointerCapture(e.pointerId);
+                  } catch {}
+                };
+                window.addEventListener("pointermove", onMove);
+                window.addEventListener("pointerup", onUp);
+              }}
+              style={{
+                position: "absolute",
+                left: `${imgItem.x}px`,
+                top: `${imgItem.y}px`,
+                width: `${imgItem.size}px`,
+                height: `${imgItem.size}px`,
+                transform: `translate(-50%, -50%) rotate(${imgItem.rotation ?? 0}deg)`,
+                opacity: imgItem.opacity ?? 1,
+                backgroundColor: imgItem.badgeBg ?? "transparent",
+                borderRadius: imgItem.badgeBg ? "22px" : "0px",
+                cursor: "grab",
+                zIndex: 40,
+                overflow: "hidden",
+              }}
+              className="touch-none hover:outline hover:outline-2 hover:outline-dashed hover:outline-[#F2B705]"
+            >
+              <img
+                src={imgItem.src}
+                alt={imgItem.label}
+                draggable={false}
+                referrerPolicy="no-referrer"
+                style={{
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "contain",
+                  pointerEvents: "none",
+                }}
+              />
+            </div>
+          ))}
           {(slide.headline.trim() || slide.quote.trim()) && (
             <div
               style={{

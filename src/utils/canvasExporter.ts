@@ -7,6 +7,7 @@ import {
 import { resolveSlideBgColor } from "./imageHelpers";
 import {
   computeSlideGeometry,
+  getAdjustedPhotoRects,
   Rect,
   SLIDE_HEIGHT,
   SLIDE_WIDTH,
@@ -168,7 +169,48 @@ export async function renderSlideToBlob(
   ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT);
 
+  // 1. Background foto + blur + dim overlay
+  if (slide.bgPhotoId) {
+    const bgPhoto = photosMap.get(slide.bgPhotoId);
+    if (bgPhoto) {
+      try {
+        const bgImg = await loadImageForExport(bgPhoto.url);
+        const blurPx = slide.bgPhotoBlur ?? 14;
+        const dimOpacity = slide.bgPhotoDim ?? 0.35;
+
+        ctx.save();
+        if (blurPx > 0) {
+          ctx.filter = `blur(${blurPx}px)`;
+        }
+        const overscan = 1 + blurPx * 0.015;
+        const bgRatio = bgImg.naturalWidth / Math.max(1, bgImg.naturalHeight);
+        const canvasRatio = SLIDE_WIDTH / SLIDE_HEIGHT;
+        let drawW = SLIDE_WIDTH * overscan;
+        let drawH = SLIDE_HEIGHT * overscan;
+        if (bgRatio > canvasRatio) {
+          drawH = SLIDE_HEIGHT * overscan;
+          drawW = drawH * bgRatio;
+        } else {
+          drawW = SLIDE_WIDTH * overscan;
+          drawH = drawW / bgRatio;
+        }
+        const drawX = (SLIDE_WIDTH - drawW) / 2;
+        const drawY = (SLIDE_HEIGHT - drawH) / 2;
+        ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
+        ctx.restore();
+
+        ctx.save();
+        ctx.fillStyle = `rgba(10, 10, 12, ${dimOpacity})`;
+        ctx.fillRect(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT);
+        ctx.restore();
+      } catch {
+        // Lewati jika background foto gagal dimuat
+      }
+    }
+  }
+
   const geometry = computeSlideGeometry(slide);
+  const photoRects = getAdjustedPhotoRects(slide, geometry.photoRects);
 
   // Polaroid card mat surface when polaroid-classic is active
   if (geometry.polaroidCard) {
@@ -202,7 +244,6 @@ export async function renderSlideToBlob(
     ctx.restore();
   }
 
-  // Draw photos
   // Draw seamless peek strips if present
   if (slide.seamlessOverlay && geometry.peekRects?.length) {
     for (const peek of geometry.peekRects) {
@@ -225,8 +266,10 @@ export async function renderSlideToBlob(
       }
     }
   }
-  for (let i = 0; i < geometry.photoRects.length; i++) {
-    const rect = geometry.photoRects[i];
+
+  // Draw photos with custom frame size adjustments applied
+  for (let i = 0; i < photoRects.length; i++) {
+    const rect = photoRects[i];
     const slot = slide.photoSlots[i];
     const photo = slot ? photosMap.get(slot.photoId) : undefined;
     if (slot && photo) {
@@ -237,7 +280,7 @@ export async function renderSlideToBlob(
 
   // Draw scrim if overlay layout
   if (geometry.textBox.hasScrim && (slide.headline.trim() || slide.quote.trim())) {
-    const mainRect = geometry.photoRects[0];
+    const mainRect = photoRects[0];
     if (mainRect) {
       ctx.save();
       drawRoundedRectPath(
@@ -283,7 +326,6 @@ export async function renderSlideToBlob(
     }
     ctx.stroke();
 
-    // Subtle right-edge continuation cue when seamlessOverlay is enabled
     if (slide.layoutType === "seamless-bridge") {
       ctx.fillStyle = "rgba(242, 183, 5, 0.9)";
       ctx.beginPath();
@@ -293,7 +335,7 @@ export async function renderSlideToBlob(
     ctx.restore();
   }
 
-  // Draw typography
+  // Draw main typography
   const { textBox } = geometry;
   const headlineText = slide.headline.trim();
   const quoteText = slide.quote.trim();
@@ -369,7 +411,6 @@ export async function renderSlideToBlob(
       ctx.shadowOffsetY = 3;
     }
 
-    // Render headline
     ctx.font = `${headlineFontWeight} ${headlineFontSize}px "${slide.fontFamily}", Georgia, serif`;
     let cursorY = startY;
     for (const line of headlineLines) {
@@ -379,7 +420,6 @@ export async function renderSlideToBlob(
 
     cursorY += gapBetween;
 
-    // Render quote
     ctx.globalAlpha = 0.88;
     ctx.font = `400 ${quoteFontSize}px "${quoteFont}", sans-serif`;
     for (const line of quoteLines) {
@@ -388,6 +428,53 @@ export async function renderSlideToBlob(
     }
 
     ctx.restore();
+  }
+
+  // 2. Teks tambahan bebas
+  for (const item of slide.customTexts ?? []) {
+    if (!item.text.trim()) continue;
+    await ensureGoogleFontLoaded(item.fontFamily);
+    ctx.save();
+    ctx.translate(item.x, item.y);
+    if (item.rotation) {
+      ctx.rotate((item.rotation * Math.PI) / 180);
+    }
+    ctx.font = `600 ${item.fontSize}px "${item.fontFamily}", sans-serif`;
+    ctx.fillStyle = item.color;
+    ctx.textAlign = item.align ?? "center";
+    ctx.textBaseline = "middle";
+    const lines = wrapTextLines(ctx, item.text, SLIDE_WIDTH - 120);
+    const lineH = Math.round(item.fontSize * 1.25);
+    const totalH = lines.length * lineH;
+    let cy = -totalH / 2 + lineH / 2;
+    for (const line of lines) {
+      ctx.fillText(line, 0, cy);
+      cy += lineH;
+    }
+    ctx.restore();
+  }
+
+  // 3. Gambar / logo sosial media / stiker
+  for (const imgItem of slide.overlayImages ?? []) {
+    try {
+      const overlayImg = await loadImageForExport(imgItem.src);
+      ctx.save();
+      ctx.globalAlpha = imgItem.opacity ?? 1;
+      ctx.translate(imgItem.x, imgItem.y);
+      if (imgItem.rotation) {
+        ctx.rotate((imgItem.rotation * Math.PI) / 180);
+      }
+      const half = imgItem.size / 2;
+      if (imgItem.badgeBg) {
+        drawRoundedRectPath(ctx, -half, -half, imgItem.size, imgItem.size, 22);
+        ctx.fillStyle = imgItem.badgeBg;
+        ctx.fill();
+      }
+      ctx.drawImage(overlayImg, -half, -half, imgItem.size, imgItem.size);
+      ctx.restore();
+    } catch {
+      // Lewati jika sumber gambar eksternal gagal dimuat
+    }
   }
 
   return new Promise((resolve, reject) => {
@@ -414,7 +501,11 @@ export async function renderSlideToBlob(
           resolve(new Blob([bytes], { type: "image/png" }));
         } catch {
           cleanupCanvas();
-          reject(new Error("Memori perangkat penuh saat merender PNG. Coba turunkan resolusi ekspor ke 1x atau 2x."));
+          reject(
+            new Error(
+              "Memori perangkat penuh saat merender PNG. Coba turunkan resolusi ekspor ke 1x atau 2x."
+            )
+          );
         }
       },
       "image/png",
@@ -443,25 +534,7 @@ export async function downloadAllSlidesAsZip(
   onProgress?: (current: number, total: number) => void
 ) {
   const zip = new JSZip();
-  const safeTitle = (storyTitle || "cerita-carousel")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "cerita-carousel";
-
-  for (let i = 0; i < slides.length; i++) {
-    onProgress?.(i + 1, slides.length);
-    const blob = await renderSlideToBlob(
-      slides[i],
-      photosMap,
-      scale,
-      i > 0 ? slides[i - 1] : null
-    );
-    const padded = String(i + 1).padStart(2, "0");
-    zip.file(`${padded}-${safeTitle}.png`, blob);
-    // Yield briefly between slides so mobile browsers stay responsive and release memory
-    await new Promise((r) => window.setTimeout(r, 16));
-  }
-
-  const zipBlob = await zip.generateAsync({ type: "blob" });
-  triggerBlobDownload(zipBlob, `${safeTitle}-instagram-4x5.zip`);
-}
+  const safeTitle =
+    (storyTitle || "cerita-carousel")
+      .toLowerCase()
+      .replace(/[^
