@@ -292,6 +292,47 @@ export interface PhotoSlot {
   customCrop?: NormalizedCrop;
 }
 
+export type StickerPresetId =
+  | "instagram"
+  | "tiktok"
+  | "youtube"
+  | "facebook"
+  | "whatsapp"
+  | "custom";
+
+export interface SlotFrameAdjustment {
+  scaleX?: number; // 0.65 - 1.4, default 1
+  scaleY?: number; // 0.65 - 1.4, default 1
+  offsetX?: number; // px pada kanvas 1080x1350
+  offsetY?: number; // px pada kanvas 1080x1350
+  radius?: number; // override sudut radius bingkai
+}
+
+export interface CustomTextLayer {
+  id: string;
+  text: string;
+  x: number; // 0 - 1080
+  y: number; // 0 - 1350
+  fontSize: number;
+  fontFamily: FontFamilyOption;
+  color: string;
+  align?: "left" | "center" | "right";
+  rotation?: number;
+}
+
+export interface DesignOverlayImage {
+  id: string;
+  kind: StickerPresetId;
+  label: string;
+  src: string; // URL/dataURL foto atau SVG/PNG logo/ikon
+  x: number; // 0 - 1080
+  y: number; // 0 - 1350
+  size: number; // ukuran sisi dalam px kanvas (misal 96)
+  rotation?: number;
+  opacity?: number; // 0 - 1, default 1
+  badgeBg?: string; // opsional latar badge untuk ikon/logo
+}
+
 export interface CarouselSlide {
   id: string;
   slideNumber: number;
@@ -340,44 +381,4 @@ export interface StoryPlanResponse {
       focusY: number;
     }>;
   }>;
-  export type StickerPresetId =
-  | "instagram"
-  | "tiktok"
-  | "youtube"
-  | "facebook"
-  | "whatsapp"
-  | "custom";
-
-export interface SlotFrameAdjustment {
-  scaleX?: number; // 0.65 - 1.4, default 1
-  scaleY?: number; // 0.65 - 1.4, default 1
-  offsetX?: number; // px pada kanvas 1080x1350
-  offsetY?: number; // px pada kanvas 1080x1350
-  radius?: number; // override sudut radius bingkai
-}
-
-export interface CustomTextLayer {
-  id: string;
-  text: string;
-  x: number; // 0 - 1080
-  y: number; // 0 - 1350
-  fontSize: number;
-  fontFamily: FontFamilyOption;
-  color: string;
-  align?: "left" | "center" | "right";
-  rotation?: number;
-}
-
-export interface DesignOverlayImage {
-  id: string;
-  kind: StickerPresetId;
-  label: string;
-  src: string; // URL/dataURL foto atau SVG/PNG logo/ikon
-  x: number; // 0 - 1080
-  y: number; // 0 - 1350
-  size: number; // ukuran sisi dalam px kanvas (misal 96)
-  rotation?: number;
-  opacity?: number; // 0 - 1, default 1
-  badgeBg?: string; // opsional latar badge untuk ikon/logo
-}
 }

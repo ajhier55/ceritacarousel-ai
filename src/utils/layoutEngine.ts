@@ -4,6 +4,7 @@ import {
   MoodTheme,
   PhotoSlot,
   SlideLayoutType,
+  SlotFrameAdjustment,
   StoryPlanResponse,
   UploadedPhoto,
 } from "../types/carousel";
@@ -22,8 +23,19 @@ export interface Rect {
   radius: number;
 }
 
+export interface PeekRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  radius: number;
+  side: "left" | "right";
+  slotIndex?: number;
+}
+
 export interface ComputedSlideGeometry {
   photoRects: Rect[];
+  peekRects?: PeekRect[];
   textBox: {
     x: number;
     y: number;
@@ -471,6 +483,7 @@ export function computeSlideGeometry(slide: CarouselSlide): ComputedSlideGeometr
         bridgeLineY: slide.seamlessOverlay ? H - pad - textReserve - 4 : null,
       };
     }
+
     case "editorial-narrative": {
       const pad = Math.max(48, g + 24);
       const photoW = Math.round((W - pad * 2 - innerGap) * 0.52);
@@ -855,7 +868,7 @@ export function hydrateSlidesFromAI(
       photoSlots: adaptedSlots,
     };
   });
-  import type { CarouselSlide, SlotFrameAdjustment } from "../types/carousel";
+}
 
 export function getAdjustedPhotoRects(
   slide: CarouselSlide,
@@ -887,5 +900,4 @@ export function getAdjustedPhotoRects(
       radius: typeof adj.radius === "number" ? adj.radius : rect.radius,
     };
   });
-}
 }

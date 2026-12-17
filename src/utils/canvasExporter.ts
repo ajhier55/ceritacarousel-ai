@@ -537,4 +537,23 @@ export async function downloadAllSlidesAsZip(
   const safeTitle =
     (storyTitle || "cerita-carousel")
       .toLowerCase()
-      .replace(/[^
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "cerita-carousel";
+
+  for (let i = 0; i < slides.length; i++) {
+    onProgress?.(i + 1, slides.length);
+    const blob = await renderSlideToBlob(
+      slides[i],
+      photosMap,
+      scale,
+      i > 0 ? slides[i - 1] : null
+    );
+    const padded = String(i + 1).padStart(2, "0");
+    zip.file(`${padded}-${safeTitle}.png`, blob);
+    // Yield briefly between slides so mobile browsers stay responsive and release memory
+    await new Promise((r) => window.setTimeout(r, 16));
+  }
+
+  const zipBlob = await zip.generateAsync({ type: "blob" });
+  triggerBlobDownload(zipBlob, `${safeTitle}-instagram-4x5.zip`);
+}
